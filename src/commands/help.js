@@ -3,10 +3,12 @@ const {
 } = require('discord.js');
 const { embed } = require('../utils');
 
+const ADMIN_ONLY = 'setup'; // this page is only shown to Administrators
+
 const PAGES = {
   home: {
     label: 'Home', emoji: '🏠', description: 'Overview',
-    build: (client) =>
+    build: (client, isAdmin) =>
       embed(
         'Your server\'s all-in-one bot.\n\n**Pick a category** from the menu below.\n\n' +
           '🎵  **Music**  ·  songs, and sitting in voice 24/7\n' +
@@ -16,7 +18,8 @@ const PAGES = {
           '🎫  **Tickets**  ·  private support channels\n' +
           '🚫  **Word filter & logs**  ·  banned words, and what happened\n' +
           '🌐  **Dashboard**  ·  edit everything in your browser\n' +
-          '⚙️  **Setup**  ·  mod roles, log channels',
+          '🏠  **Rooms**  ·  join-to-create voice rooms\n' +
+          (isAdmin ? '⚙️  **Setup**  ·  admins only' : ''),
         '⚡  Voltun',
       ).setThumbnail(client.user.displayAvatarURL({ size: 256 })),
   },
@@ -89,23 +92,36 @@ const PAGES = {
         '🌐  Dashboard',
       ),
   },
+  rooms: {
+    label: 'Rooms', emoji: '🏠', description: 'Join-to-create voice rooms',
+    build: () =>
+      embed(
+        'Join the lobby voice channel and you get your own room, named after you. Its chat has a **control panel**:\n\n' +
+          '✏️ Rename  ·  👥 User limit  ·  🔒 Lock or unlock\nKick or mute anyone in the room.\n\n' +
+          'Empty rooms are deleted after 15 seconds. Admins set it up with `/rooms setup`.',
+        '🏠  Rooms',
+      ),
+  },
   setup: {
     label: 'Setup', emoji: '⚙️', description: 'Admins only',
     build: () =>
       embed(
-        '`/modrole add|remove|list`  ·  who can use mod commands\n`/logchannel set|off`  ·  fallback log channel\n`/logs set|off|list`  ·  one channel per kind of log',
+        '`/modrole add|remove|list`  ·  who can use mod commands\n`/logchannel set|off`  ·  fallback log channel\n' +
+          '`/logs set|off|list`  ·  one channel per kind of log\n`/antinuke on|off|status|whitelist`\n' +
+          '`/levels on|off`  ·  `/levelrole add|remove|list`\n`/rooms setup|off|status`\n`/ticketsetup`  ·  post the ticket panel',
         '⚙️  Setup',
       ),
   },
 };
 
-function menu(selected) {
+function menu(selected, isAdmin) {
+  const entries = Object.entries(PAGES).filter(([value]) => value !== ADMIN_ONLY || isAdmin);
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('help:menu')
       .setPlaceholder('Choose a category…')
       .addOptions(
-        Object.entries(PAGES).map(([value, p]) =>
+        entries.map(([value, p]) =>
           new StringSelectMenuOptionBuilder()
             .setLabel(p.label)
             .setValue(value)
@@ -117,17 +133,22 @@ function menu(selected) {
   );
 }
 
+const isAdminMember = (member) => !!member?.permissions.has('Administrator');
+
 module.exports = {
   data: new SlashCommandBuilder().setName('help').setDescription('Open the Voltun help menu'),
   async execute(i) {
-    await i.reply({ embeds: [PAGES.home.build(i.client)], components: [menu('home')] });
+    const isAdmin = isAdminMember(i.member);
+    await i.reply({ embeds: [PAGES.home.build(i.client, isAdmin)], components: [menu('home', isAdmin)], ephemeral: false });
   },
   // called from index.js when someone uses the menu
   async handleMenu(i) {
     const owner = i.message.interactionMetadata?.user?.id;
     if (owner && owner !== i.user.id)
       return i.reply({ content: 'Run `/help` yourself to get your own menu.', ephemeral: true });
+    const isAdmin = isAdminMember(i.member);
     const key = i.values[0];
-    await i.update({ embeds: [PAGES[key].build(i.client)], components: [menu(key)] });
+    if (key === ADMIN_ONLY && !isAdmin) return i.reply({ content: 'Admins only.', ephemeral: true });
+    await i.update({ embeds: [PAGES[key].build(i.client, isAdmin)], components: [menu(key, isAdmin)] });
   },
 };

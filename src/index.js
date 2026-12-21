@@ -12,6 +12,7 @@ const logs = require('./logs');
 const antinuke = require('./antinuke');
 const levels = require('./levels');
 const tickets = require('./tickets');
+const rooms = require('./rooms');
 const dashboard = require('./dashboard');
 const { embed, fail, isMod, sendLog, setBrandIcon, AMBER } = require('./utils');
 const { findBadWord } = require('./filterlogic');
@@ -65,6 +66,7 @@ client.once(Events.ClientReady, async (c) => {
   for (const guild of c.guilds.cache.values()) await registerCommands(guild);
   music.init(c);
   levels.startVoiceTicker(c);
+  rooms.cleanup(c);
   dashboard.start(c);
   rejoinWhenMusicIsReady(c).catch((e) => console.error('Stay rejoin failed:', e.message));
 });
@@ -78,6 +80,8 @@ client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isStringSelectMenu() && i.customId === 'help:menu') return client.commands.get('help').handleMenu(i);
     if (i.isButton() && i.guild && i.customId.startsWith('music:')) return music.handleButton(i);
+    if (i.guild && i.customId?.startsWith('room:') && (i.isButton() || i.isUserSelectMenu() || i.isModalSubmit()))
+      return rooms.handle(i);
     if (i.isButton() && i.guild && i.customId === 'ticket:open') return tickets.open(i);
     if (i.isButton() && i.guild && i.customId === 'ticket:close') return tickets.close(i);
     if (!i.isChatInputCommand()) return;
@@ -97,6 +101,7 @@ client.on(Events.InteractionCreate, async (i) => {
 // Bot got kicked or moved out of voice: rejoin if /stay is on
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   music.onVoiceStateUpdate(oldS, newS).catch((e) => console.error('Voice state error:', e.message));
+  rooms.onVoiceState(oldS, newS).catch((e) => console.error('Rooms error:', e.message));
 });
 
 // ---------- anti-nuke ----------

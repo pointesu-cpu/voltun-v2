@@ -38,6 +38,7 @@ function guild(id) {
   g.antiNuke ??= { enabled: true, limit: 3, windowSec: 60, whitelist: [] };
   g.levels ??= { enabled: false, channel: null, rewards: {}, textMin: 15, textMax: 25, voiceXp: 10, cooldownSec: 60 };
   g.tickets ??= { panelChannel: null, panelMessage: null, category: null, open: {} }; // open: channelId -> userId
+  g.rooms ??= { lobby: null, category: null, owners: {} }; // join-to-create: owners: roomChannelId -> userId
   return g;
 }
 
