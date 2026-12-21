@@ -32,6 +32,8 @@ function guild(id) {
   g.logChannel ??= null;
   g.badWords ??= []; // [{ word: 'fuck', exact: false }]
   g.modBypass ??= false;
+  g.voice247 ??= null; // voice channel the bot sits in 24/7 (/stay on)
+  g.warnings ??= {}; // userId -> [{ reason, by, at }]
   return g;
 }
 

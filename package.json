@@ -1,7 +1,7 @@
 {
   "name": "voltun",
-  "version": "1.0.0",
-  "description": "Voltun - Discord bot with avatar, music, moderation, word filter and logs",
+  "version": "2.0.0",
+  "description": "Voltun - Discord bot with avatar, Lavalink music, moderation, word filter and logs",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js"
@@ -11,11 +11,8 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@discordjs/voice": "^0.19.2",
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.10",
-    "ffmpeg-static": "^5.3.0",
-    "libsodium-wrappers": "^0.8.4",
-    "opusscript": "^0.0.8"
+    "shoukaku": "^4.3.0"
   }
 }

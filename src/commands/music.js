@@ -1,12 +1,11 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { embed, ok, fail, info } = require('../utils');
+const { embed, ok, fail, BRAND } = require('../utils');
 const music = require('../music');
+const store = require('../store');
 
-function nothing(i) {
-  return i.reply({ embeds: [fail('Nothing is playing right now.')], ephemeral: true });
-}
+const nothing = (i) => i.reply({ embeds: [fail('Nothing is playing right now.')], ephemeral: true });
 
-// returns the user's voice channel, or null after replying with the reason
+// Returns the user's voice channel, or null after replying with the reason
 function voiceCheck(i) {
   const vc = i.member.voice.channel;
   if (!vc) {
@@ -21,31 +20,37 @@ function voiceCheck(i) {
   return vc;
 }
 
+const musicOffline = (i) => i.reply({ embeds: [fail('Music is not set up on this bot yet.')], ephemeral: true });
+
 module.exports = [
   {
     data: new SlashCommandBuilder()
       .setName('play')
-      .setDescription('Play a song (name or YouTube / SoundCloud link)')
+      .setDescription('Play a song (name or link)')
       .setDMPermission(false)
       .addStringOption((o) => o.setName('query').setDescription('Song name or link').setRequired(true)),
     async execute(i) {
+      if (!music.isReady()) return musicOffline(i);
       const vc = voiceCheck(i);
       if (!vc) return;
       await i.deferReply();
       try {
-        const track = await music.resolve(i.options.getString('query'));
-        track.requestedBy = i.user;
-        const pos = await music.enqueue(i, vc, track);
-        if (pos === 0) {
-          await i.editReply({ embeds: [ok(`Loading **${track.title}**…`)] });
-        } else {
-          const e = embed(`**[${track.title}](${track.url})**\n${track.author}`, `➕  Added to queue  •  #${pos}`);
-          if (track.thumbnail) e.setThumbnail(track.thumbnail);
-          await i.editReply({ embeds: [e] });
-        }
+        const found = await music.resolve(i.options.getString('query'));
+        const tracks = found.map((t) => music.toTrack(t, i.user));
+        const { playingNow, position } = await music.add(i.guild, vc.id, i.channel, tracks);
+
+        const first = tracks[0];
+        const isList = tracks.length > 1;
+        const title = isList ? `📚  Added ${tracks.length} tracks` : playingNow ? '▶️  Starting' : `➕  Added to queue  •  #${position}`;
+        const body = isList
+          ? `First up: **[${first.title}](${first.url})**`
+          : `**[${first.title}](${first.url})**\n${first.author}`;
+        const e = embed(body, title, BRAND);
+        if (first.thumbnail) e.setThumbnail(first.thumbnail);
+        await i.editReply({ embeds: [e] });
       } catch (e) {
-        console.error('play error:', e);
-        await i.editReply({ embeds: [fail(`Couldn't play that.\n\`${e.message}\``)] });
+        console.error('play error:', e.message);
+        await i.editReply({ embeds: [fail(e.message)] });
       }
     },
   },
@@ -53,9 +58,9 @@ module.exports = [
     data: new SlashCommandBuilder().setName('pause').setDescription('Pause the music').setDMPermission(false),
     async execute(i) {
       const q = music.get(i.guild.id);
-      if (!q) return nothing(i);
+      if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
-      q.player.pause();
+      await music.setPaused(i.guild.id, true);
       await i.reply({ embeds: [ok('Paused.')] });
     },
   },
@@ -63,9 +68,9 @@ module.exports = [
     data: new SlashCommandBuilder().setName('resume').setDescription('Resume the music').setDMPermission(false),
     async execute(i) {
       const q = music.get(i.guild.id);
-      if (!q) return nothing(i);
+      if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
-      q.player.unpause();
+      await music.setPaused(i.guild.id, false);
       await i.reply({ embeds: [ok('Resumed.')] });
     },
   },
@@ -73,27 +78,33 @@ module.exports = [
     data: new SlashCommandBuilder().setName('skip').setDescription('Skip the current song').setDMPermission(false),
     async execute(i) {
       const q = music.get(i.guild.id);
-      if (!q || !q.current) return nothing(i);
+      if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
-      q.player.stop(true);
+      await music.skip(i.guild.id);
       await i.reply({ embeds: [ok('Skipped.')] });
     },
   },
   {
-    data: new SlashCommandBuilder().setName('stop').setDescription('Stop the music and leave').setDMPermission(false),
+    data: new SlashCommandBuilder()
+      .setName('stop')
+      .setDescription('Stop the music and clear the queue')
+      .setDMPermission(false),
     async execute(i) {
       const q = music.get(i.guild.id);
       if (!q) return nothing(i);
       if (!voiceCheck(i)) return;
-      music.destroy(i.guild.id);
-      await i.reply({ embeds: [ok('Stopped and left the voice channel.')] });
+      await music.stop(i.guild.id);
+      const stay = store.guild(i.guild.id).voice247;
+      await i.reply({
+        embeds: [ok(stay ? 'Stopped. I\'m staying in voice because `/stay` is on.' : 'Stopped and left the voice channel.')],
+      });
     },
   },
   {
     data: new SlashCommandBuilder().setName('queue').setDescription('Show the music queue').setDMPermission(false),
     async execute(i) {
       const q = music.get(i.guild.id);
-      if (!q || !q.current) return nothing(i);
+      if (!q?.current) return nothing(i);
       await i.reply({ embeds: [music.queueEmbed(q)] });
     },
   },
@@ -110,9 +121,55 @@ module.exports = [
       if (!q) return nothing(i);
       if (!voiceCheck(i)) return;
       const v = i.options.getInteger('percent');
-      q.volume = v;
-      q.resource?.volume?.setVolume(v / 100);
+      await music.setVolume(i.guild.id, v);
       await i.reply({ embeds: [ok(`Volume set to **${v}%**.`)] });
+    },
+  },
+  {
+    data: new SlashCommandBuilder()
+      .setName('stay')
+      .setDescription('Keep the bot sitting in your voice channel 24/7')
+      .setDMPermission(false)
+      .addStringOption((o) =>
+        o
+          .setName('mode')
+          .setDescription('On: stay here for good. Off: leave and stop staying.')
+          .setRequired(true)
+          .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' }),
+      ),
+    async execute(i) {
+      const mode = i.options.getString('mode');
+      const cfg = store.guild(i.guild.id);
+
+      if (mode === 'off') {
+        if (!cfg.voice247) return i.reply({ embeds: [fail('`/stay` is already off.')], ephemeral: true });
+        cfg.voice247 = null;
+        store.save();
+        await music.leave(i.guild.id);
+        return i.reply({ embeds: [ok('Okay, I left voice. I will not stay 24/7 anymore.')] });
+      }
+
+      if (!music.isReady()) return musicOffline(i);
+      const vc = i.member.voice.channel;
+      if (!vc) return i.reply({ embeds: [fail('Join the voice channel you want me to sit in first.')], ephemeral: true });
+      await i.deferReply();
+
+      // Move if I'm somewhere else. Clear the setting first so the rejoin guard does nothing.
+      const me = i.guild.members.me.voice.channel;
+      if (me && me.id !== vc.id) {
+        cfg.voice247 = null;
+        await music.leave(i.guild.id);
+      }
+      try {
+        await music.connect(i.guild, vc.id, i.channel);
+      } catch (e) {
+        return i.editReply({ embeds: [fail(e.message)] });
+      }
+      cfg.voice247 = vc.id;
+      store.save();
+      await i.editReply({
+        embeds: [ok(`I'm sitting in **${vc.name}** now and will stay there 24/7. Use \`/stay off\` to end it.`)],
+      });
     },
   },
 ];

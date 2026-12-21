@@ -10,8 +10,8 @@ const PAGES = {
       embed(
         'Your server\'s all-in-one bot: **music**, **moderation**, **word filter** and **logs**.\n\n' +
           '**Pick a category** from the menu below to see its commands.\n\n' +
-          '🎵  **Music**  ·  play songs in voice channels\n' +
-          '🛡️  **Moderation**  ·  ban, kick, timeout, DM\n' +
+          '🎵  **Music**  ·  play songs, and sit in voice 24/7\n' +
+          '🛡️  **Moderation**  ·  warn, ban, kick, timeout, purge, slow mode, DM\n' +
           '🚫  **Word filter**  ·  auto-delete banned words\n' +
           '📋  **Logs**  ·  deleted & edited messages\n' +
           '⚙️  **Setup**  ·  choose mod roles & log channel',
@@ -30,9 +30,10 @@ const PAGES = {
     label: 'Music', emoji: '🎵', description: 'Play songs in voice',
     build: () =>
       embed(
-        '`/play <song or link>`\nYouTube, SoundCloud and more. Just type a song name.\n\n' +
+        '`/play <song or link>`\nType a song name or paste a link. Playlists add up to 100 tracks.\n\n' +
           '`/pause`  ·  `/resume`  ·  `/skip`  ·  `/stop`\n`/queue`  ·  `/volume <1-100>`\n\n' +
-          'Tip: use the **buttons** under the "Now playing" message to control music.',
+          '`/stay on`  ·  `/stay off`\nSit in **your** voice channel 24/7. I come back on my own after a restart or if I get kicked from voice. `/stop` keeps me there while `/stay` is on.\n\n' +
+          'Tip: use the **buttons** under the "Now playing" card.',
         '🎵  Music',
       ),
   },
@@ -40,9 +41,12 @@ const PAGES = {
     label: 'Moderation', emoji: '🛡️', description: 'Mod roles only',
     build: () =>
       embed(
-        '`/ban <user> [reason] [delete_days]`\n`/unban <user_id>`\n`/kick <user> [reason]`\n' +
-          '`/timeout <user> <10m | 2h | 1d> [reason]`\n`/untimeout <user>`\n' +
+        '**Members**\n`/warn <user> <reason>`  ·  `/warnings <user>`\n' +
+          '`/kick <user> [reason]`  ·  `/ban <user> [reason] [delete_days]`  ·  `/unban <user_id>`\n' +
+          '`/timeout <user> <10m | 2h | 1d> [reason]`  ·  `/untimeout <user>`\n' +
           '`/dm <user> <message> [anonymous]`  ·  send a message to someone\'s DMs\n\n' +
+          '**Channel**\n`/purge <amount> [user]`  ·  delete recent messages (last 14 days)\n' +
+          '`/slowmode <seconds>`  ·  `0` turns it off\n\n' +
           'Only **moderator roles** (and admins) can use these.',
         '🛡️  Moderation',
       ),
@@ -53,7 +57,7 @@ const PAGES = {
       embed(
         '`/filter add <word> [exact]`  ·  `/filter remove <word>`\n`/filter list`  ·  `/filter test <text>`\n' +
           '`/filter modbypass <on/off>`  ·  let mods say filtered words\n\n' +
-          'Deleted & edited messages, bans, kicks, timeouts and filter hits are posted in your **log channel**.',
+          'Deleted & edited messages, bans, kicks, timeouts, warnings, purges and filter hits are posted in your **log channel**.',
         '🚫  Word filter & logs',
       ),
   },

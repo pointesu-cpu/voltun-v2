@@ -1,5 +1,4 @@
 require('dotenv').config();
-process.env.FFMPEG_PATH = process.env.FFMPEG_PATH || require('ffmpeg-static');
 
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +8,7 @@ const {
 
 const store = require('./store');
 const music = require('./music');
-const { embed, fail, ok, isMod, sendLog, setBrandIcon, RED, AMBER } = require('./utils');
+const { embed, fail, isMod, sendLog, setBrandIcon, RED, AMBER } = require('./utils');
 const { findBadWord } = require('./filterlogic');
 
 if (!process.env.DISCORD_TOKEN) {
@@ -45,49 +44,29 @@ async function registerCommands(guild) {
   }
 }
 
+// Lavalink starts up on its own, so wait for it before rejoining "/stay" channels
+async function rejoinWhenMusicIsReady(c) {
+  for (let n = 0; n < 60 && !music.isReady(); n++) await new Promise((r) => setTimeout(r, 2000));
+  if (music.isReady()) await music.restoreStay(c);
+  else console.warn('Lavalink did not come up, so /stay channels were not rejoined.');
+}
+
 // ---------- ready ----------
 client.once(Events.ClientReady, async (c) => {
   console.log(`Voltun is online as ${c.user.tag}`);
   setBrandIcon(c.user.displayAvatarURL({ size: 64 }));
   c.user.setPresence({ activities: [{ name: '/help | Voltun' }] });
   for (const guild of c.guilds.cache.values()) await registerCommands(guild);
-  // download yt-dlp in the background so the first /play is fast
-  music.ensureYtdlp().catch((e) => console.error('yt-dlp setup failed:', e.message));
+  music.init(c);
+  rejoinWhenMusicIsReady(c).catch((e) => console.error('Stay rejoin failed:', e.message));
 });
 client.on(Events.GuildCreate, registerCommands);
 
 // ---------- interactions ----------
-async function handleMusicButton(i) {
-  const q = music.get(i.guildId);
-  if (!q) return i.reply({ embeds: [fail('Nothing is playing right now.')], ephemeral: true });
-  const vc = i.member.voice.channel;
-  if (!vc || vc.id !== i.guild.members.me.voice.channelId)
-    return i.reply({ embeds: [fail('Join my voice channel to use these buttons.')], ephemeral: true });
-
-  const action = i.customId.split(':')[1];
-  if (action === 'toggle') {
-    const paused = q.player.state.status === 'paused';
-    paused ? q.player.unpause() : q.player.pause();
-    return i.update({ components: [music.controls(!paused)] });
-  }
-  if (action === 'skip') {
-    q.player.stop(true);
-    return i.reply({ embeds: [ok(`Skipped by ${i.user}.`)] });
-  }
-  if (action === 'stop') {
-    music.destroy(i.guildId);
-    return i.update({ components: [] }).then(() => i.followUp({ embeds: [ok(`Stopped by ${i.user}.`)] }));
-  }
-  if (action === 'queue') {
-    if (!q.current) return i.reply({ embeds: [fail('Nothing is playing right now.')], ephemeral: true });
-    return i.reply({ embeds: [music.queueEmbed(q)], ephemeral: true });
-  }
-}
-
 client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isStringSelectMenu() && i.customId === 'help:menu') return client.commands.get('help').handleMenu(i);
-    if (i.isButton() && i.customId.startsWith('music:') && i.guild) return handleMusicButton(i);
+    if (i.isButton() && i.customId.startsWith('music:') && i.guild) return music.handleButton(i);
     if (!i.isChatInputCommand()) return;
 
     const cmd = client.commands.get(i.commandName);
@@ -100,6 +79,11 @@ client.on(Events.InteractionCreate, async (i) => {
     if (i.deferred || i.replied) i.followUp(msg).catch(() => {});
     else i.reply(msg).catch(() => {});
   }
+});
+
+// Bot got kicked or moved out of voice: rejoin if /stay is on
+client.on(Events.VoiceStateUpdate, (oldS, newS) => {
+  music.onVoiceStateUpdate(oldS, newS).catch((e) => console.error('Voice state error:', e.message));
 });
 
 // ---------- word filter ----------
