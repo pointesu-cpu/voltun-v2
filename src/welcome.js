@@ -1,8 +1,10 @@
 // New member: give the auto role, then post the welcome message in the welcome channel.
 const store = require('./store');
-const { personEmbed, clip, GREEN } = require('./utils');
+const { personEmbed, clip, BRAND } = require('./utils');
 
-const DEFAULT_MESSAGE = 'Welcome {user} to **{server}**! You are member #{count}. Say hi and have fun 🎉';
+const DEFAULT_MESSAGE =
+  '**Welcome to {server}.**\n\nA community for people to hang out, meet others, and share what they’re into.\n\n' +
+  'Take a look around, read the rules, and join the conversation.\n\n**Enjoy your stay.**';
 
 // Fill in {user} {name} {server} {count}
 function fill(text, member) {
@@ -22,12 +24,17 @@ async function giveAutoRole(member) {
   await member.roles.add(role, 'Auto role on join').catch((e) => console.error('Auto role failed:', e.message));
 }
 
+// Big picture of the new member, server-named title, and a member-number footer
 async function postWelcome(member, channel) {
   const cfg = store.guild(member.guild.id);
+  const guild = member.guild;
   const text = fill(cfg.welcome.message || DEFAULT_MESSAGE, member);
+  const e = personEmbed(member, text, `🎉  Welcome to ${guild.name} community!`, BRAND)
+    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+    .setFooter({ text: `${guild.name} community  •  Member #${guild.memberCount}` });
   await channel.send({
-    content: `${member}`,
-    embeds: [personEmbed(member, text, '👋  Welcome!', GREEN)],
+    content: `👋  Welcome ${member}!`,
+    embeds: [e],
     allowedMentions: { users: [member.id] },
   });
 }

@@ -33,7 +33,7 @@ const PAGES = {
       embed(
         '`/play <song or link>`  ·  playlists add up to 100 tracks\n' +
           '`/pause`  ·  `/resume`  ·  `/skip`  ·  `/stop`\n`/queue`  ·  `/volume <1-100>`\n\n' +
-          '`/stay on`  ·  `/stay off`\nSit in **your** voice channel 24/7. I come back after a restart or if I get kicked from voice. `/stop` keeps me there while `/stay` is on.',
+          '`/stay on`  ·  `/stay off`\nModerators only: `channel:` picks the voice channel (or yours). I sit there 24/7 and do not play anything unless someone uses `/play`. I come back after a restart or if I get kicked from voice. `/stop` keeps me there while `/stay` is on.',
         '🎵  Music',
       ),
   },

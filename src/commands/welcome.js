@@ -15,7 +15,7 @@ module.exports = {
           o.setName('channel').setDescription('Where to welcome people').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setRequired(true),
         )
         .addStringOption((o) =>
-          o.setName('message').setDescription('Use {user} {name} {server} {count}. Leave empty for the default.').setMaxLength(1000),
+          o.setName('message').setDescription('The text under the title. Use {user} {name} {server} {count}. Empty = default.').setMaxLength(1000),
         ),
     )
     .addSubcommand((s) => s.setName('off').setDescription('Stop welcome messages'))

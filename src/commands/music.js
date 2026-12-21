@@ -1,5 +1,5 @@
-const { SlashCommandBuilder } = require('discord.js');
-const { embed, personEmbed, ok, fail, BRAND } = require('../utils');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { embed, personEmbed, ok, fail, isMod, BRAND } = require('../utils');
 const music = require('../music');
 const store = require('../store');
 
@@ -135,16 +135,21 @@ module.exports = [
   {
     data: new SlashCommandBuilder()
       .setName('stay')
-      .setDescription('Keep the bot sitting in your voice channel 24/7')
+      .setDescription('Moderators: keep the bot sitting in a voice channel 24/7')
       .setDMPermission(false)
+      .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
       .addStringOption((o) =>
         o
           .setName('mode')
-          .setDescription('On: stay here for good. Off: leave and stop staying.')
+          .setDescription('On: stay in the channel for good. Off: leave and stop staying.')
           .setRequired(true)
           .addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' }),
+      )
+      .addChannelOption((o) =>
+        o.setName('channel').setDescription('Voice channel to sit in (default: the one you are in)').addChannelTypes(ChannelType.GuildVoice),
       ),
     async execute(i) {
+      if (!isMod(i.member)) return i.reply({ embeds: [fail('Only moderators can use `/stay`.')], ephemeral: true });
       const mode = i.options.getString('mode');
       const cfg = store.guild(i.guild.id);
 
@@ -157,8 +162,10 @@ module.exports = [
       }
 
       if (!music.isReady()) return musicOffline(i);
-      const vc = i.member.voice.channel;
-      if (!vc) return i.reply({ embeds: [fail('Join the voice channel you want me to sit in first.')], ephemeral: true });
+      const vc = i.options.getChannel('channel') || i.member.voice.channel;
+      if (!vc) return i.reply({ embeds: [fail('Pick a voice channel, or join one first.')], ephemeral: true });
+      if (!vc.permissionsFor(i.guild.members.me)?.has(['Connect', 'Speak']))
+        return i.reply({ embeds: [fail(`I need **Connect** and **Speak** in ${vc}.`)], ephemeral: true });
       await i.deferReply();
 
       // Move if I'm somewhere else. Clear the setting first so the rejoin guard does nothing.
