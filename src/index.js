@@ -82,8 +82,8 @@ client.on(Events.InteractionCreate, async (i) => {
     if (i.isButton() && i.guild && i.customId.startsWith('music:')) return music.handleButton(i);
     if (i.guild && i.customId?.startsWith('room:') && (i.isButton() || i.isUserSelectMenu() || i.isModalSubmit()))
       return rooms.handle(i);
-    if (i.isButton() && i.guild && i.customId === 'ticket:open') return tickets.open(i);
-    if (i.isButton() && i.guild && i.customId === 'ticket:close') return tickets.close(i);
+    if (i.guild && i.customId?.startsWith('ticket:') && (i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()))
+      return tickets.handle(i);
     if (!i.isChatInputCommand()) return;
 
     const cmd = client.commands.get(i.commandName);

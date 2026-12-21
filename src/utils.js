@@ -1,7 +1,7 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const store = require('./store');
 
-const BRAND = parseInt((process.env.BRAND_COLOR || 'FFFFFF').replace('#', ''), 16) || 0xffffff;
+const BRAND = parseInt((process.env.BRAND_COLOR || '7C5CFF').replace('#', ''), 16) || 0x7c5cff;
 const RED = 0xed4245;
 const GREEN = 0x57f287;
 const AMBER = 0xfee75c;
