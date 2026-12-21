@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const store = require('../store');
-const { personEmbed, serverEmbed, ok, fail, isMod, sendLog, AMBER, RED, GREEN } = require('../utils');
+const { personEmbed, serverEmbed, ok, fail, isMod, sendLog, clip, AMBER, RED, GREEN } = require('../utils');
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
@@ -37,7 +37,7 @@ module.exports = [
         .send({
           embeds: [
             serverEmbed(i.guild, `**Reason:** ${reason}\n**Warnings so far:** ${count}`, `⚠️  Warning from ${i.guild.name}`, AMBER)
-              .setThumbnail(i.guild.iconURL({ size: 128 })),
+              .setThumbnail(i.guild.iconURL({ size: 128 }) || undefined),
           ],
         })
         .catch(() => {});
@@ -71,7 +71,7 @@ module.exports = [
 
       const shown = list.slice(-10);
       const start = list.length - shown.length;
-      const lines = shown.map((w, n) => `\`${start + n + 1}.\` <t:${Math.floor(w.at / 1000)}:d> · ${w.reason}`);
+      const lines = shown.map((w, n) => `\`${start + n + 1}.\` <t:${Math.floor(w.at / 1000)}:d> · ${clip(w.reason, 150)}`);
       return i.reply({
         embeds: [personEmbed(user, lines.join('\n'), `⚠️  ${list.length} warning(s)`, AMBER)],
         ephemeral: true,

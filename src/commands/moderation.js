@@ -27,7 +27,7 @@ function hierarchyError(i, target) {
 // Tell the person what happened (silently ignored if their DMs are closed)
 async function notify(user, guild, title, reason, color, extra) {
   const e = serverEmbed(guild, null, title, color)
-    .setThumbnail(guild.iconURL({ size: 128 }))
+    .setThumbnail(guild.iconURL({ size: 128 }) || undefined)
     .addFields({ name: '🏠  Server', value: guild.name, inline: true }, { name: '📝  Reason', value: reason });
   if (extra) e.addFields({ name: '⏱️  Duration', value: extra, inline: true });
   return user.send({ embeds: [e] }).then(() => true).catch(() => false);
@@ -176,7 +176,7 @@ module.exports = [
       if (user.bot) return i.reply({ embeds: [fail("You can't DM a bot.")], ephemeral: true });
 
       const e = serverEmbed(i.guild, text, `📩  Message from ${i.guild.name}`, BLUE)
-        .setThumbnail(i.guild.iconURL({ size: 128 }))
+        .setThumbnail(i.guild.iconURL({ size: 128 }) || undefined)
         .setFooter({ text: `Sent by the ${i.guild.name} staff team • replies are not read here` });
       if (!anon) e.addFields({ name: '🛡️  From', value: i.user.tag, inline: true });
 

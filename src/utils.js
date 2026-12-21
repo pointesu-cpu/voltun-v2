@@ -33,12 +33,19 @@ function embed(description, title, color = BRAND) {
   return e;
 }
 
+// Discord rejects fields over 1024 characters and descriptions over 4096. Cut long text so the message still sends.
+const clip = (text, max = 1000) => {
+  const s = String(text ?? '');
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+};
+
 // Embed with the person's name and profile picture at the top (works for a User or a GuildMember)
 function personEmbed(user, description, title, color = BRAND) {
   const u = user.user ?? user;
-  const e = embed(description, title, color);
-  e.setAuthor({ name: user.displayName || u.username, iconURL: u.displayAvatarURL({ size: 128 }) });
-  e.setThumbnail(u.displayAvatarURL({ size: 128 }));
+  const avatar = (typeof u.displayAvatarURL === 'function' && u.displayAvatarURL({ size: 128 })) || undefined;
+  const e = embed(description ? clip(description, 4000) : null, title, color);
+  e.setAuthor({ name: clip(user.displayName || u.username || 'Unknown', 250), iconURL: avatar });
+  if (avatar) e.setThumbnail(avatar);
   return e;
 }
 
@@ -92,6 +99,6 @@ function fmtTime(sec) {
 }
 
 module.exports = {
-  embed, personEmbed, serverEmbed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon, LOG_CATEGORIES,
+  embed, personEmbed, serverEmbed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon, LOG_CATEGORIES, clip,
   BRAND, RED, GREEN, AMBER, BLUE,
 };
