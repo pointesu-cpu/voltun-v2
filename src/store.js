@@ -31,6 +31,7 @@ function guild(id) {
   g.modRoles ??= [];
   g.logChannel ??= null;
   g.badWords ??= []; // [{ word: 'fuck', exact: false }]
+  g.modBypass ??= false;
   return g;
 }
 
