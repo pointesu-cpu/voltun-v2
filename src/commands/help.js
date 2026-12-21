@@ -98,7 +98,7 @@ const PAGES = {
       embed(
         'Join the lobby voice channel and you get your own room, named after you. Its chat has a **control panel**:\n\n' +
           '✏️ Rename  ·  👥 User limit  ·  🔒 Lock or unlock\nKick or mute anyone in the room.\n\n' +
-          'Empty rooms are deleted after 15 seconds. Admins set it up with `/rooms setup`.',
+          'A room is deleted 10 seconds after its owner leaves, or when it is empty. Admins set it up with `/rooms setup`.',
         '🏠  Rooms',
       ),
   },

@@ -1,5 +1,5 @@
 // Join-to-create rooms. Someone joins the lobby voice channel, gets their own voice channel named after them,
-// and a control panel in that channel's chat. Rooms are deleted a few seconds after the last person leaves.
+// and a control panel in that channel's chat. A room is deleted 10 seconds after its owner leaves, or when it is empty.
 const {
   ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle,
   UserSelectMenuBuilder, PermissionFlagsBits,
@@ -7,7 +7,7 @@ const {
 const store = require('./store');
 const { personEmbed, ok, fail, BRAND } = require('./utils');
 
-const EMPTY_DELETE_MS = 15_000;
+const DELETE_GRACE_MS = 10_000; // after the owner leaves or the room empties
 const timers = new Map(); // channelId -> timeout
 
 const cfgOf = (guildId) => store.guild(guildId).rooms;
@@ -30,12 +30,15 @@ function scheduleCheck(guild, channelId) {
       timers.delete(channelId);
       const ch = guild.channels.cache.get(channelId);
       if (!ch) return forget(guild.id, channelId);
+      const owner = cfgOf(guild.id).owners[channelId];
+      const ownerHere = ch.members.has(owner);
       const humans = ch.members.filter((m) => !m.user.bot).size;
-      if (humans === 0) {
+      // Delete when the owner has left, or when nobody is left
+      if (!ownerHere || humans === 0) {
         await ch.delete('Empty join-to-create room').catch(() => {});
         forget(guild.id, channelId);
       }
-    }, EMPTY_DELETE_MS),
+    }, DELETE_GRACE_MS),
   );
 }
 

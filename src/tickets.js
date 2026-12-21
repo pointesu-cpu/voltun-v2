@@ -6,7 +6,7 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder,
 } = require('discord.js');
 const store = require('./store');
-const { embed, personEmbed, serverEmbed, ok, fail, isMod, sendLog, BRAND, RED, GREEN, AMBER } = require('./utils');
+const { embed, personEmbed, ok, fail, isMod, sendLog, BRAND, RED, GREEN, AMBER } = require('./utils');
 
 const TOPICS = [
   { value: 'support', label: 'General support', emoji: '💬', description: 'Questions or help with the server' },
@@ -199,14 +199,6 @@ async function close(i, reason) {
     'tickets',
     [new AttachmentBuilder(buf, { name: fileName })],
   );
-
-  const owner = await guild.client.users.fetch(entry.owner).catch(() => null);
-  owner
-    ?.send({
-      embeds: [serverEmbed(guild, `Your ticket **#${entry.number}** (${topic.label}) was closed.\n**Reason:** ${reason || 'No reason given'}`, '🔒  Ticket closed', AMBER)],
-      files: [new AttachmentBuilder(buf, { name: fileName })],
-    })
-    .catch(() => {});
 
   delete cfg.open[ch.id];
   store.save();
