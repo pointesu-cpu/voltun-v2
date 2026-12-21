@@ -63,6 +63,7 @@ player.events.on('playerError', (_q, e) => console.error('Stream error:', e));
 // ---------- ready ----------
 client.once(Events.ClientReady, async (c) => {
   console.log(`Voltun is online as ${c.user.tag}`);
+  await c.application.commands.set([]); // clears old global commands from other projects
   c.user.setPresence({ activities: [{ name: '/help | Voltun' }] });
   for (const guild of c.guilds.cache.values()) await registerCommands(guild);
 });
