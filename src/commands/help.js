@@ -108,7 +108,7 @@ const PAGES = {
       embed(
         '`/modrole add|remove|list`  ·  who can use mod commands\n`/logchannel set|off`  ·  fallback log channel\n' +
           '`/logs set|off|list`  ·  one channel per kind of log\n`/antinuke on|off|status|whitelist`\n' +
-          '`/levels on|off`  ·  `/levelrole add|remove|list`\n`/rooms setup|off|status`\n`/ticketsetup`  ·  post the ticket panel',
+          '`/levels on|off [channel]`  ·  `/levelrole add|remove|list`\n`/welcome set|off|test`  ·  welcome new members\n`/autorole set|off|status`  ·  role on join\n`/rooms setup|off|status`\n`/ticketsetup`  ·  post the ticket panel',
         '⚙️  Setup',
       ),
   },

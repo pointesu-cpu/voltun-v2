@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const store = require('../store');
 const levels = require('../levels');
 const { personEmbed, ok, fail, info, BRAND } = require('../utils');
@@ -43,12 +43,18 @@ module.exports = [
       .setDescription('Turn the level system on or off')
       .setDMPermission(false)
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-      .addStringOption((o) => o.setName('mode').setDescription('On or off').setRequired(true).addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })),
+      .addStringOption((o) => o.setName('mode').setDescription('On or off').setRequired(true).addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' }))
+      .addChannelOption((o) =>
+        o.setName('channel').setDescription('Where level-up messages go (leave empty for the same channel)').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
+      ),
     async execute(i) {
       const l = store.guild(i.guild.id).levels;
       l.enabled = i.options.getString('mode') === 'on';
+      const ch = i.options.getChannel('channel');
+      if (ch) l.channel = ch.id;
       store.save();
-      return i.reply({ embeds: [ok(`Levels are **${l.enabled ? 'on' : 'off'}**. Rewards and amounts: use the dashboard.`)], ephemeral: true });
+      const where = ch ? ` Level-up messages go to ${ch}.` : l.channel ? ` Level-up messages go to <#${l.channel}>.` : '';
+      return i.reply({ embeds: [ok(`Levels are **${l.enabled ? 'on' : 'off'}**.${where} Rewards and amounts: use the dashboard.`)], ephemeral: true });
     },
   },
   {

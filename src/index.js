@@ -13,6 +13,7 @@ const antinuke = require('./antinuke');
 const levels = require('./levels');
 const tickets = require('./tickets');
 const rooms = require('./rooms');
+const welcome = require('./welcome');
 const dashboard = require('./dashboard');
 const { personEmbed, embed, fail, isMod, sendLog, setBrandIcon, AMBER } = require('./utils');
 const { findBadWord } = require('./filterlogic');
@@ -105,6 +106,7 @@ client.on(Events.VoiceStateUpdate, (oldS, newS) => {
 });
 
 // ---------- anti-nuke ----------
+client.on(Events.GuildMemberAdd, (m) => welcome.onJoin(m).catch((e) => console.error('Join error:', e.message)));
 client.on(Events.GuildMemberRemove, (m) => antinuke.onMemberRemove(m).catch(() => {}));
 client.on(Events.GuildBanAdd, (ban) => antinuke.onBan(ban).catch(() => {}));
 client.on(Events.ChannelDelete, (ch) => {

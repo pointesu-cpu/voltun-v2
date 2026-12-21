@@ -63,12 +63,12 @@ function channelSelect(name, guild, selected, kind = 'text', blank = 'Off') {
   return `<select name="${name}">${opts}</select>`;
 }
 
-function roleSelect(name, guild, exclude = []) {
+function roleSelect(name, guild, exclude = [], selected = null, blank = 'Choose a role…') {
   const roles = guild.roles.cache
     .filter((r) => r.id !== guild.id && !r.managed && !exclude.includes(r.id))
     .sort((a, b) => b.position - a.position);
-  return `<select name="${name}"><option value="">Choose a role…</option>${[...roles.values()]
-    .map((r) => `<option value="${r.id}">@${esc(r.name)}</option>`)
+  return `<select name="${name}"><option value="">${esc(blank)}</option>${[...roles.values()]
+    .map((r) => `<option value="${r.id}"${r.id === selected ? ' selected' : ''}>@${esc(r.name)}</option>`)
     .join('')}</select>`;
 }
 
@@ -223,6 +223,17 @@ function start(client) {
           <div><label>Message cooldown (seconds)</label><input type="number" name="cooldownSec" min="5" max="3600" value="${cfg.levels.cooldownSec}"></div></div>
           <button>Save levels</button></form>
 
+        <form class="card" method="post" action="/guild/${g.id}/welcome">${hidden}
+          <h2>👋 Welcome messages</h2><p class="muted">Posted when someone joins. Use {user}, {name}, {server} and {count}.</p>
+          <label>Welcome channel</label>${channelSelect('channel', g, cfg.welcome.channel, 'text', 'Off')}
+          <label>Message</label><textarea name="message" placeholder="Welcome {user} to {server}!">${esc(cfg.welcome.message || '')}</textarea>
+          <button>Save welcome</button></form>
+
+        <form class="card" method="post" action="/guild/${g.id}/autorole">${hidden}
+          <h2>🎭 Auto role</h2><p class="muted">Given to everyone when they join.</p>
+          <label>Role</label>${roleSelect('role', g, [], cfg.autoRole, 'No auto role')}
+          <button>Save auto role</button></form>
+
         <div class="card">
           <h2>🏅 Level rewards</h2><p class="muted">Give a role when someone reaches a level.</p>
           ${rewards}
@@ -311,6 +322,29 @@ function start(client) {
     cfg.modRoles = cfg.modRoles.filter((id) => id !== req.body.role);
     store.save();
     done(res, req.guild.id, 'mod roles');
+  });
+
+  app.post('/guild/:id/welcome', guildAccess, (req, res) => {
+    const w = store.guild(req.guild.id).welcome;
+    w.channel = validChannel(req.guild, req.body.channel);
+    w.message = String(req.body.message || '').trim().slice(0, 1000) || null;
+    store.save();
+    done(res, req.guild.id, 'welcome');
+  });
+
+  app.post('/guild/:id/autorole', guildAccess, (req, res) => {
+    const cfg = store.guild(req.guild.id);
+    if (!req.body.role) {
+      cfg.autoRole = null;
+      store.save();
+      return done(res, req.guild.id, 'auto role');
+    }
+    const role = req.guild.roles.cache.get(req.body.role);
+    if (!role || role.managed || role.id === req.guild.id || role.position >= req.guild.members.me.roles.highest.position)
+      return res.redirect(`/guild/${req.guild.id}?err=${encodeURIComponent("I can't give that role. Move my role above it.")}`);
+    cfg.autoRole = role.id;
+    store.save();
+    done(res, req.guild.id, 'auto role');
   });
 
   app.post('/guild/:id/tickets', guildAccess, (req, res) => {
