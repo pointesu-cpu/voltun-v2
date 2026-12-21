@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const store = require('./store');
-const { embed, BRAND } = require('./utils');
+const { personEmbed, BRAND } = require('./utils');
 
 const DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const FILE = path.join(DIR, 'xp.json');
@@ -58,7 +58,7 @@ async function levelUp(member, level, channel) {
   const lines = [`${member} reached **level ${level}**!`];
   if (granted.length) lines.push(`New role: ${granted.map((r) => `<@&${r}>`).join(' ')}`);
   target
-    .send({ embeds: [embed(lines.join('\n'), '⬆️  Level up', BRAND)], allowedMentions: { users: [member.id] } })
+    .send({ embeds: [personEmbed(member, lines.join('\n'), '⬆️  Level up', BRAND)], allowedMentions: { users: [member.id] } })
     .catch(() => {});
 }
 

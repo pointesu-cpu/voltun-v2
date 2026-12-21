@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const store = require('../store');
-const { embed, ok, fail, isMod, sendLog, AMBER, RED, GREEN } = require('../utils');
+const { personEmbed, serverEmbed, ok, fail, isMod, sendLog, AMBER, RED, GREEN } = require('../utils');
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
@@ -36,21 +36,24 @@ module.exports = [
       await user
         .send({
           embeds: [
-            embed(`**Reason:** ${reason}\n**Warnings so far:** ${count}`, `⚠️  Warning from ${i.guild.name}`, AMBER)
+            serverEmbed(i.guild, `**Reason:** ${reason}\n**Warnings so far:** ${count}`, `⚠️  Warning from ${i.guild.name}`, AMBER)
               .setThumbnail(i.guild.iconURL({ size: 128 })),
           ],
         })
         .catch(() => {});
 
-      await i.reply({ embeds: [embed(`**${user.username}** was warned (**${count}** total).\n**Reason:** ${reason}`, '⚠️  Member warned', AMBER)] });
+      await i.reply({
+        embeds: [personEmbed(user, `**${user.username}** was warned (**${count}** total).\n**Reason:** ${reason}`, '⚠️  Member warned', AMBER)],
+      });
       sendLog(
         i.guild,
-        embed(null, '⚠️  Member warned', AMBER).addFields(
-          { name: 'User', value: `${user} (${user.id})`, inline: true },
-          { name: 'Moderator', value: `${i.user}`, inline: true },
-          { name: 'Total warnings', value: `${count}`, inline: true },
-          { name: 'Reason', value: reason },
+        personEmbed(user, null, '⚠️  Member warned', AMBER).addFields(
+          { name: '👤  User', value: `${user} (${user.id})`, inline: true },
+          { name: '🛡️  Moderator', value: `${i.user}`, inline: true },
+          { name: '🔢  Total warnings', value: `${count}`, inline: true },
+          { name: '📝  Reason', value: reason },
         ),
+        'moderation',
       );
     },
   },
@@ -64,13 +67,13 @@ module.exports = [
       if (!(await guard(i))) return;
       const user = i.options.getUser('user');
       const list = store.guild(i.guild.id).warnings[user.id] || [];
-      if (!list.length) return i.reply({ embeds: [ok(`**${user.username}** has no warnings.`)], ephemeral: true });
+      if (!list.length) return i.reply({ embeds: [personEmbed(user, `**${user.username}** has no warnings. ✨`, '⚠️  Warnings', GREEN)], ephemeral: true });
 
-      const lines = list
-        .slice(-10)
-        .map((w, n) => `\`${list.length - Math.min(10, list.length) + n + 1}.\` <t:${Math.floor(w.at / 1000)}:d> • ${w.reason}`);
+      const shown = list.slice(-10);
+      const start = list.length - shown.length;
+      const lines = shown.map((w, n) => `\`${start + n + 1}.\` <t:${Math.floor(w.at / 1000)}:d> · ${w.reason}`);
       return i.reply({
-        embeds: [embed(lines.join('\n'), `⚠️  ${user.username}: ${list.length} warning(s)`, AMBER)],
+        embeds: [personEmbed(user, lines.join('\n'), `⚠️  ${list.length} warning(s)`, AMBER)],
         ephemeral: true,
       });
     },
@@ -107,12 +110,13 @@ module.exports = [
       await i.editReply({ embeds: [ok(`Deleted **${deleted.size}** message(s).`)] });
       sendLog(
         i.guild,
-        embed(null, '🧹  Messages purged', RED).addFields(
-          { name: 'Channel', value: `${i.channel}`, inline: true },
-          { name: 'Moderator', value: `${i.user}`, inline: true },
-          { name: 'Deleted', value: `${deleted.size}`, inline: true },
-          { name: 'Only from', value: target ? `${target}` : 'Anyone' },
+        personEmbed(i.user, null, '🧹  Messages purged', RED).addFields(
+          { name: '💬  Channel', value: `${i.channel}`, inline: true },
+          { name: '🛡️  Moderator', value: `${i.user}`, inline: true },
+          { name: '🔢  Deleted', value: `${deleted.size}`, inline: true },
+          { name: '👤  Only from', value: target ? `${target}` : 'Anyone' },
         ),
+        'moderation',
       );
     },
   },
@@ -139,11 +143,11 @@ module.exports = [
       });
       sendLog(
         i.guild,
-        embed(null, '🐢  Slow mode changed', GREEN).addFields(
-          { name: 'Channel', value: `${i.channel}`, inline: true },
-          { name: 'Moderator', value: `${i.user}`, inline: true },
-          { name: 'Delay', value: seconds ? `${seconds}s` : 'Off', inline: true },
+        personEmbed(i.user, null, '🐢  Slow mode changed', GREEN).addFields(
+          { name: '💬  Channel', value: `${i.channel}`, inline: true },
+          { name: '⏱️  Delay', value: seconds ? `${seconds}s` : 'Off', inline: true },
         ),
+        'moderation',
       );
     },
   },

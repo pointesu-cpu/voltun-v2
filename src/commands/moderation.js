@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { embed, ok, fail, isMod, sendLog, parseDuration, RED, AMBER, GREEN, BLUE } = require('../utils');
+const { personEmbed, serverEmbed, embed, ok, fail, isMod, sendLog, parseDuration, RED, AMBER, GREEN, BLUE } = require('../utils');
 
 const MAX_TIMEOUT = 28 * 24 * 60 * 60 * 1000;
 
@@ -26,21 +26,22 @@ function hierarchyError(i, target) {
 
 // Tell the person what happened (silently ignored if their DMs are closed)
 async function notify(user, guild, title, reason, color, extra) {
-  const e = embed(null, title, color)
+  const e = serverEmbed(guild, null, title, color)
     .setThumbnail(guild.iconURL({ size: 128 }))
-    .addFields({ name: 'Server', value: guild.name, inline: true }, { name: 'Reason', value: reason });
-  if (extra) e.addFields({ name: 'Duration', value: extra, inline: true });
+    .addFields({ name: '🏠  Server', value: guild.name, inline: true }, { name: '📝  Reason', value: reason });
+  if (extra) e.addFields({ name: '⏱️  Duration', value: extra, inline: true });
   return user.send({ embeds: [e] }).then(() => true).catch(() => false);
 }
 
+// Log entry: shows the person it happened to, with their picture and name
 function logAction(i, title, target, reason, color, extra) {
-  const e = embed(null, title, color).addFields(
-    { name: 'User', value: `${target} (${target.id})`, inline: true },
-    { name: 'Moderator', value: `${i.user}`, inline: true },
-    { name: 'Reason', value: reason },
+  const e = personEmbed(target, null, title, color).addFields(
+    { name: '👤  User', value: `${target} (${target.id})`, inline: true },
+    { name: '🛡️  Moderator', value: `${i.user}`, inline: true },
+    { name: '📝  Reason', value: reason },
   );
-  if (extra) e.addFields({ name: 'Duration', value: extra, inline: true });
-  return sendLog(i.guild, e);
+  if (extra) e.addFields({ name: '⏱️  Duration', value: extra, inline: true });
+  return sendLog(i.guild, e, 'moderation');
 }
 
 const reasonOpt = (o) => o.setName('reason').setDescription('Reason').setMaxLength(400);
@@ -70,7 +71,7 @@ module.exports = [
       } catch (e) {
         return i.reply({ embeds: [fail(`Could not ban: ${e.message}`)], ephemeral: true });
       }
-      await i.reply({ embeds: [embed(`**${user.username}** has been banned.\n**Reason:** ${reason}`, '🔨  Member banned', RED)] });
+      await i.reply({ embeds: [personEmbed(user, `**${user.username}** has been banned.\n**Reason:** ${reason}`, '🔨  Member banned', RED)] });
       logAction(i, '🔨  Member banned', user, reason, RED);
     },
   },
@@ -85,7 +86,7 @@ module.exports = [
       const reason = i.options.getString('reason') || 'No reason given';
       try {
         const user = await i.guild.members.unban(id, `${i.user.tag}: ${reason}`);
-        await i.reply({ embeds: [embed(`**${user.username}** has been unbanned.`, '♻️  Member unbanned', GREEN)] });
+        await i.reply({ embeds: [personEmbed(user, `**${user.username}** has been unbanned.`, '♻️  Member unbanned', GREEN)] });
         logAction(i, '♻️  Member unbanned', user, reason, GREEN);
       } catch {
         await i.reply({ embeds: [fail('That user is not banned (or the ID is wrong).')], ephemeral: true });
@@ -111,7 +112,7 @@ module.exports = [
       } catch (e) {
         return i.reply({ embeds: [fail(`Could not kick: ${e.message}`)], ephemeral: true });
       }
-      await i.reply({ embeds: [embed(`**${user.username}** has been kicked.\n**Reason:** ${reason}`, '👢  Member kicked', AMBER)] });
+      await i.reply({ embeds: [personEmbed(user, `**${user.username}** has been kicked.\n**Reason:** ${reason}`, '👢  Member kicked', AMBER)] });
       logAction(i, '👢  Member kicked', user, reason, AMBER);
     },
   },
@@ -139,7 +140,7 @@ module.exports = [
         return i.reply({ embeds: [fail(`Could not timeout: ${e.message}`)], ephemeral: true });
       }
       await notify(user, i.guild, '🔇  You were timed out', reason, AMBER, raw);
-      await i.reply({ embeds: [embed(`**${user.username}** is timed out for **${raw}**.\n**Reason:** ${reason}`, '🔇  Member timed out', AMBER)] });
+      await i.reply({ embeds: [personEmbed(user, `**${user.username}** is timed out for **${raw}**.\n**Reason:** ${reason}`, '🔇  Member timed out', AMBER)] });
       logAction(i, '🔇  Member timed out', user, reason, AMBER, raw);
     },
   },
@@ -157,7 +158,7 @@ module.exports = [
       } catch (e) {
         return i.reply({ embeds: [fail(`Could not remove timeout: ${e.message}`)], ephemeral: true });
       }
-      await i.reply({ embeds: [embed(`**${user.username}** can talk again.`, '🔊  Timeout removed', GREEN)] });
+      await i.reply({ embeds: [personEmbed(user, `**${user.username}** can talk again.`, '🔊  Timeout removed', GREEN)] });
       logAction(i, '🔊  Timeout removed', user, '-', GREEN);
     },
   },
@@ -174,10 +175,10 @@ module.exports = [
       const anon = i.options.getBoolean('anonymous') ?? false;
       if (user.bot) return i.reply({ embeds: [fail("You can't DM a bot.")], ephemeral: true });
 
-      const e = embed(text, `📩  Message from ${i.guild.name}`, BLUE)
+      const e = serverEmbed(i.guild, text, `📩  Message from ${i.guild.name}`, BLUE)
         .setThumbnail(i.guild.iconURL({ size: 128 }))
         .setFooter({ text: `Sent by the ${i.guild.name} staff team • replies are not read here` });
-      if (!anon) e.addFields({ name: 'From', value: i.user.tag, inline: true });
+      if (!anon) e.addFields({ name: '🛡️  From', value: i.user.tag, inline: true });
 
       try {
         await user.send({ embeds: [e] });
@@ -187,11 +188,12 @@ module.exports = [
       await i.reply({ embeds: [ok(`Message sent to **${user.username}**.`)], ephemeral: true });
       sendLog(
         i.guild,
-        embed(null, '📩  DM sent', BLUE).addFields(
-          { name: 'To', value: `${user} (${user.id})`, inline: true },
-          { name: 'By', value: `${i.user}`, inline: true },
-          { name: 'Message', value: text.slice(0, 1000) },
+        personEmbed(user, null, '📩  DM sent', BLUE).addFields(
+          { name: '📨  To', value: `${user} (${user.id})`, inline: true },
+          { name: '🛡️  By', value: `${i.user}`, inline: true },
+          { name: '📝  Message', value: text.slice(0, 1000) },
         ),
+        'moderation',
       );
     },
   },

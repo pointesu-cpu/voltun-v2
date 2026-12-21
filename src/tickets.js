@@ -6,7 +6,7 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder,
 } = require('discord.js');
 const store = require('./store');
-const { embed, ok, fail, isMod, sendLog, BRAND, RED, GREEN, AMBER } = require('./utils');
+const { embed, personEmbed, serverEmbed, ok, fail, isMod, sendLog, BRAND, RED, GREEN, AMBER } = require('./utils');
 
 const TOPICS = [
   { value: 'support', label: 'General support', emoji: '💬', description: 'Questions or help with the server' },
@@ -35,8 +35,9 @@ function ticketComponents(claimed) {
   ];
 }
 
-function welcomeEmbed(ownerId, topic, number, claimedBy) {
-  return embed(
+function welcomeEmbed(owner, topic, number, claimedBy) {
+  const ownerId = owner.id;
+  return personEmbed(owner, 
     `Hi <@${ownerId}>, thanks for reaching out.\nTell us what happened and add anything that helps: details, links or screenshots.\n\n` +
       '_Only you and the staff team can see this channel._',
     `🎫  Ticket #${number}  ·  ${topic.label}`,
@@ -124,11 +125,11 @@ async function open(i, topicValue) {
 
   await ch.send({
     content: `${i.user}`,
-    embeds: [welcomeEmbed(i.user.id, topic, number, null)],
+    embeds: [welcomeEmbed(i.user, topic, number, null)],
     components: ticketComponents(false),
     allowedMentions: { users: [i.user.id] },
   });
-  sendLog(guild, embed(`${i.user} opened **#${number}**: ${topic.label}\n<#${ch.id}>`, '🎫  Ticket opened', GREEN), 'tickets');
+  sendLog(guild, personEmbed(i.user, `${i.user} opened **#${number}**: ${topic.label}\n<#${ch.id}>`, '🎫  Ticket opened', GREEN), 'tickets');
   return i.editReply({ embeds: [ok(`Your ticket is ready: <#${ch.id}>`, 'Ticket created')] });
 }
 
@@ -142,8 +143,9 @@ async function claim(i) {
   entry.claimedBy = i.user.id;
   store.save();
   const topic = topicOf(entry.topic);
-  await i.message.edit({ embeds: [welcomeEmbed(entry.owner, topic, entry.number, i.user.id)], components: ticketComponents(true) }).catch(() => {});
-  return i.reply({ embeds: [embed(`${i.user} claimed this ticket and will help from here.`, '✋  Claimed', GREEN)] });
+  const owner = await i.client.users.fetch(entry.owner).catch(() => null);
+  if (owner) await i.message.edit({ embeds: [welcomeEmbed(owner, topic, entry.number, i.user.id)], components: ticketComponents(true) }).catch(() => {});
+  return i.reply({ embeds: [personEmbed(i.user, `${i.user} claimed this ticket and will help from here.`, '✋  Claimed', GREEN)] });
 }
 
 function closeModal() {
@@ -183,12 +185,12 @@ async function close(i, reason) {
 
   await i.editReply({
     embeds: [
-      embed(`Closed by ${i.user}.\n**Reason:** ${reason || 'No reason given'}\n\n_This channel will be deleted in 10 seconds._`, `🔒  Ticket #${entry.number} closed`, RED),
+      personEmbed(i.user, `Closed by ${i.user}.\n**Reason:** ${reason || 'No reason given'}\n\n_This channel will be deleted in 10 seconds._`, `🔒  Ticket #${entry.number} closed`, RED),
     ],
   });
   sendLog(
     guild,
-    embed(null, `🔒  Ticket #${entry.number} closed`, RED).addFields(
+    personEmbed(i.user, null, `🔒  Ticket #${entry.number} closed`, RED).addFields(
       { name: 'Topic', value: topic.label, inline: true },
       { name: 'Owner', value: `<@${entry.owner}>`, inline: true },
       { name: 'Closed by', value: `${i.user}`, inline: true },
@@ -201,7 +203,7 @@ async function close(i, reason) {
   const owner = await guild.client.users.fetch(entry.owner).catch(() => null);
   owner
     ?.send({
-      embeds: [embed(`Your ticket **#${entry.number}** (${topic.label}) in **${guild.name}** was closed.\n**Reason:** ${reason || 'No reason given'}`, '🔒  Ticket closed', AMBER)],
+      embeds: [serverEmbed(guild, `Your ticket **#${entry.number}** (${topic.label}) was closed.\n**Reason:** ${reason || 'No reason given'}`, '🔒  Ticket closed', AMBER)],
       files: [new AttachmentBuilder(buf, { name: fileName })],
     })
     .catch(() => {});

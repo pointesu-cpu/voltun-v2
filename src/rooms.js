@@ -5,7 +5,7 @@ const {
   UserSelectMenuBuilder, PermissionFlagsBits,
 } = require('discord.js');
 const store = require('./store');
-const { embed, ok, fail, BRAND } = require('./utils');
+const { personEmbed, ok, fail, BRAND } = require('./utils');
 
 const EMPTY_DELETE_MS = 15_000;
 const timers = new Map(); // channelId -> timeout
@@ -65,7 +65,8 @@ function panelRows(canLock = true) {
 }
 
 const panelEmbed = (owner) =>
-  embed(
+  personEmbed(
+    owner,
     `Welcome ${owner}, this is your room.\n\n✏️ Rename  ·  👥 User limit  ·  🔒 Lock or unlock\n` +
       'Pick someone below to kick them or mute them.\n\n_Only you and admins can use this panel._',
     '🎛️  Room panel',

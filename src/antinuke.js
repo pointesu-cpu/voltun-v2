@@ -2,7 +2,7 @@
 // their roles are removed. The server owner, the bot and whitelisted users are never punished.
 const { AuditLogEvent } = require('discord.js');
 const store = require('./store');
-const { embed, sendLog, RED } = require('./utils');
+const { personEmbed, sendLog, RED } = require('./utils');
 
 const hits = new Map(); // "guildId:userId" -> [{ type, at }]
 const AUDIT_WINDOW_MS = 10_000;
@@ -56,7 +56,7 @@ async function punish(guild, executor, list) {
 
   sendLog(
     guild,
-    embed(null, '🚨  Anti-nuke triggered', RED).addFields(
+    personEmbed(executor, null, '🚨  Anti-nuke triggered', RED).addFields(
       { name: 'User', value: `${executor} (${executor.id})`, inline: true },
       { name: 'Actions', value: summary, inline: true },
       { name: 'Result', value: result },

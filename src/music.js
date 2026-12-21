@@ -3,7 +3,7 @@
 const { Shoukaku, Connectors, LoadType } = require('shoukaku');
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const store = require('./store');
-const { embed, ok, fail, fmtTime, BRAND } = require('./utils');
+const { embed, personEmbed, ok, fail, fmtTime, BRAND } = require('./utils');
 
 const IDLE_LEAVE_MS = 2 * 60_000; // leave after 2 min with an empty queue (unless /stay is on)
 const MAX_PLAYLIST = 100;
@@ -112,7 +112,6 @@ async function connect(guild, channelId, textChannel) {
   queues.set(guild.id, q);
   await player.setGlobalVolume(q.volume).catch(() => {});
 
-  player.on('start', () => {});
   player.on('end', (e) => {
     if (e.reason === 'replaced' || e.reason === 'cleanup') return; // we started another track, or we are leaving
     playNext(guild.id);
@@ -261,11 +260,17 @@ function controls(paused = false) {
   );
 }
 
+// The requester's name and picture sit at the top; the artwork is the thumbnail
 function nowPlayingEmbed(track, q) {
-  const e = embed(`**[${track.title}](${track.url})**\n${track.author}`, '🎶  Now playing', BRAND).addFields(
-    { name: 'Length', value: fmtTime(track.duration), inline: true },
-    { name: 'Requested by', value: `${track.requestedBy}`, inline: true },
-    { name: 'Up next', value: q.tracks.length ? `${q.tracks.length} in queue` : 'Nothing', inline: true },
+  const e = personEmbed(
+    track.requestedBy,
+    `**[${track.title}](${track.url})**\n🎤  ${track.author}`,
+    '🎶  Now playing',
+    BRAND,
+  ).addFields(
+    { name: '⏱️  Length', value: fmtTime(track.duration), inline: true },
+    { name: '🙋  Requested by', value: `${track.requestedBy}`, inline: true },
+    { name: '📚  Up next', value: q.tracks.length ? `${q.tracks.length} in queue` : 'Nothing', inline: true },
   );
   if (track.thumbnail) e.setThumbnail(track.thumbnail);
   return e;
@@ -295,11 +300,11 @@ async function handleButton(i) {
   }
   if (action === 'skip') {
     if (!(await skip(i.guildId))) return i.reply({ embeds: [fail('Nothing is playing right now.')], ephemeral: true });
-    return i.reply({ embeds: [ok(`Skipped by ${i.user}.`)] });
+    return i.reply({ embeds: [personEmbed(i.user, `Skipped by ${i.user}.`, '⏭️  Skipped', BRAND)] });
   }
   if (action === 'stop') {
     await stop(i.guildId);
-    return i.update({ components: [] }).then(() => i.followUp({ embeds: [ok(`Stopped by ${i.user}.`)] }));
+    return i.update({ components: [] }).then(() => i.followUp({ embeds: [personEmbed(i.user, `Stopped by ${i.user}.`, '⏹️  Stopped', BRAND)] }));
   }
   if (action === 'queue') return i.reply({ embeds: [queueEmbed(q)], ephemeral: true });
 }

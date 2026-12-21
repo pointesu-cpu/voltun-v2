@@ -14,7 +14,7 @@ const levels = require('./levels');
 const tickets = require('./tickets');
 const rooms = require('./rooms');
 const dashboard = require('./dashboard');
-const { embed, fail, isMod, sendLog, setBrandIcon, AMBER } = require('./utils');
+const { personEmbed, embed, fail, isMod, sendLog, setBrandIcon, AMBER } = require('./utils');
 const { findBadWord } = require('./filterlogic');
 
 if (!process.env.DISCORD_TOKEN) {
@@ -143,7 +143,7 @@ async function runFilter(m) {
 
   m.channel
     .send({
-      embeds: [embed(`${m.author}, that word isn't allowed here.`, '🚫  Watch your language', 0xed4245)],
+      embeds: [personEmbed(m.author, `${m.author}, that word isn't allowed here.`, '🚫  Watch your language', 0xed4245)],
       allowedMentions: { users: [m.author.id] },
     })
     .then((w) => setTimeout(() => w.delete().catch(() => {}), 4000))
@@ -151,7 +151,7 @@ async function runFilter(m) {
 
   sendLog(
     m.guild,
-    embed(null, '🚫  Message removed by word filter', 0xed4245).addFields(
+    personEmbed(m.author, null, '🚫  Message removed by word filter', 0xed4245).addFields(
       { name: 'Author', value: `${m.author} (${m.author.id})`, inline: true },
       { name: 'Channel', value: `${m.channel}`, inline: true },
       { name: 'Matched word', value: `||${hit}||`, inline: true },

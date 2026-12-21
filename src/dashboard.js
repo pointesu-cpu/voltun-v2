@@ -20,7 +20,7 @@ const CSS = `
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line)}
 .brand{color:var(--text);font-weight:700;text-decoration:none;font-size:18px}
-.who{color:var(--muted);font-size:14px}
+.who{color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px}.av{width:28px;height:28px;border-radius:50%}
 main{max-width:1000px;margin:0 auto;padding:24px}
 h1{font-size:22px;margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
@@ -44,7 +44,7 @@ function layout(title, body, user) {
 <title>${esc(title)} · Voltun</title><style>${CSS}</style></head><body>
 <header><a class="brand" href="/dashboard">⚡ Voltun</a>${
     user
-      ? `<span class="who">${esc(user.name)} · <form method="post" action="/logout" style="display:inline"><button class="link">Log out</button></form></span>`
+      ? `<span class="who">${user.avatar ? `<img class="av" src="https://cdn.discordapp.com/avatars/${esc(user.id)}/${esc(user.avatar)}.png?size=64" alt="">` : ''}${esc(user.name)} · <form method="post" action="/logout" style="display:inline"><button class="link">Log out</button></form></span>`
       : ''
   }</header><main>${body}</main></body></html>`;
 }
@@ -127,7 +127,7 @@ function start(client) {
       const auth = { Authorization: `Bearer ${tok.access_token}` };
       const me = await fetch(`${API}/users/@me`, { headers: auth }).then((r) => r.json());
       const guilds = await fetch(`${API}/users/@me/guilds`, { headers: auth }).then((r) => r.json());
-      req.session.user = { id: me.id, name: me.global_name || me.username };
+      req.session.user = { id: me.id, name: me.global_name || me.username, avatar: me.avatar };
       req.session.guilds = Array.isArray(guilds) ? guilds.map((g) => g.id) : [];
       req.session.state = null;
       res.redirect('/dashboard');

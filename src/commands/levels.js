@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const store = require('../store');
 const levels = require('../levels');
-const { embed, ok, fail, info, BRAND } = require('../utils');
+const { personEmbed, ok, fail, info, BRAND } = require('../utils');
 
 const bar = (p) => {
   const filled = Math.round(Math.max(0, Math.min(1, p)) * 12);
@@ -18,11 +18,12 @@ module.exports = [
     async execute(i) {
       const user = i.options.getUser('user') || i.user;
       const s = levels.stats(i.guild.id, user.id);
-      const e = embed(
+      const e = personEmbed(
+        user,
         `**Level ${s.level}**  ·  ${s.xp} XP  ·  rank #${s.rank ?? '—'}\n\`${bar(s.progress)}\`  ${s.toNext} XP to level ${s.level + 1}`,
         `⬆️  ${user.username}`,
         BRAND,
-      ).setThumbnail(user.displayAvatarURL({ size: 128 }));
+      );
       return i.reply({ embeds: [e] });
     },
   },

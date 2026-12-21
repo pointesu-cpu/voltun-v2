@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { embed, ok, fail, BRAND } = require('../utils');
+const { embed, personEmbed, ok, fail, BRAND } = require('../utils');
 const music = require('../music');
 const store = require('../store');
 
@@ -44,8 +44,8 @@ module.exports = [
         const title = isList ? `📚  Added ${tracks.length} tracks` : playingNow ? '▶️  Starting' : `➕  Added to queue  •  #${position}`;
         const body = isList
           ? `First up: **[${first.title}](${first.url})**`
-          : `**[${first.title}](${first.url})**\n${first.author}`;
-        const e = embed(body, title, BRAND);
+          : `**[${first.title}](${first.url})**\n🎤  ${first.author}`;
+        const e = personEmbed(i.user, body, title, BRAND);
         if (first.thumbnail) e.setThumbnail(first.thumbnail);
         await i.editReply({ embeds: [e] });
       } catch (e) {
@@ -61,7 +61,7 @@ module.exports = [
       if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
       await music.setPaused(i.guild.id, true);
-      await i.reply({ embeds: [ok('Paused.')] });
+      await i.reply({ embeds: [personEmbed(i.user, 'Music paused.', '⏸️  Paused', BRAND)] });
     },
   },
   {
@@ -71,7 +71,7 @@ module.exports = [
       if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
       await music.setPaused(i.guild.id, false);
-      await i.reply({ embeds: [ok('Resumed.')] });
+      await i.reply({ embeds: [personEmbed(i.user, 'Music resumed.', '▶️  Resumed', BRAND)] });
     },
   },
   {
@@ -81,7 +81,7 @@ module.exports = [
       if (!q?.current) return nothing(i);
       if (!voiceCheck(i)) return;
       await music.skip(i.guild.id);
-      await i.reply({ embeds: [ok('Skipped.')] });
+      await i.reply({ embeds: [personEmbed(i.user, 'Skipped to the next song.', '⏭️  Skipped', BRAND)] });
     },
   },
   {
@@ -96,7 +96,14 @@ module.exports = [
       await music.stop(i.guild.id);
       const stay = store.guild(i.guild.id).voice247;
       await i.reply({
-        embeds: [ok(stay ? 'Stopped. I\'m staying in voice because `/stay` is on.' : 'Stopped and left the voice channel.')],
+        embeds: [
+          personEmbed(
+            i.user,
+            stay ? 'Stopped. I\'m staying in voice because `/stay` is on.' : 'Stopped and left the voice channel.',
+            '⏹️  Stopped',
+            BRAND,
+          ),
+        ],
       });
     },
   },
@@ -122,7 +129,7 @@ module.exports = [
       if (!voiceCheck(i)) return;
       const v = i.options.getInteger('percent');
       await music.setVolume(i.guild.id, v);
-      await i.reply({ embeds: [ok(`Volume set to **${v}%**.`)] });
+      await i.reply({ embeds: [personEmbed(i.user, `Volume set to **${v}%**.`, '🔊  Volume', BRAND)] });
     },
   },
   {
@@ -146,7 +153,7 @@ module.exports = [
         cfg.voice247 = null;
         store.save();
         await music.leave(i.guild.id);
-        return i.reply({ embeds: [ok('Okay, I left voice. I will not stay 24/7 anymore.')] });
+        return i.reply({ embeds: [personEmbed(i.user, 'I left voice and will not stay 24/7 anymore.', '📴  Stay off', BRAND)] });
       }
 
       if (!music.isReady()) return musicOffline(i);
@@ -168,7 +175,7 @@ module.exports = [
       cfg.voice247 = vc.id;
       store.save();
       await i.editReply({
-        embeds: [ok(`I'm sitting in **${vc.name}** now and will stay there 24/7. Use \`/stay off\` to end it.`)],
+        embeds: [personEmbed(i.user, `I'm sitting in **${vc.name}** now and will stay 24/7. Use \`/stay off\` to end it.`, '🔊  Staying in voice', BRAND)],
       });
     },
   },

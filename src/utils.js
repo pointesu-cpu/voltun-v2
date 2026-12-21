@@ -33,6 +33,22 @@ function embed(description, title, color = BRAND) {
   return e;
 }
 
+// Embed with the person's name and profile picture at the top (works for a User or a GuildMember)
+function personEmbed(user, description, title, color = BRAND) {
+  const u = user.user ?? user;
+  const e = embed(description, title, color);
+  e.setAuthor({ name: user.displayName || u.username, iconURL: u.displayAvatarURL({ size: 128 }) });
+  e.setThumbnail(u.displayAvatarURL({ size: 128 }));
+  return e;
+}
+
+// Embed with the server name and icon at the top (for DMs about a server)
+function serverEmbed(guild, description, title, color = BRAND) {
+  const e = embed(description, title, color);
+  e.setAuthor({ name: guild.name, iconURL: guild.iconURL({ size: 128 }) || undefined });
+  return e;
+}
+
 const ok = (text, title) => embed(`✅  ${text}`, title, GREEN);
 const fail = (text, title) => embed(`❌  ${text}`, title, RED);
 const info = (text, title) => embed(text, title, BRAND);
@@ -76,6 +92,6 @@ function fmtTime(sec) {
 }
 
 module.exports = {
-  embed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon, LOG_CATEGORIES,
+  embed, personEmbed, serverEmbed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon, LOG_CATEGORIES,
   BRAND, RED, GREEN, AMBER, BLUE,
 };
