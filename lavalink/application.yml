@@ -1,0 +1,22 @@
+# Lavalink v4 config for the Voltun music server.
+# Set the real password with the LAVALINK_SERVER_PASSWORD variable on the Lavalink service (it overrides this file).
+server:
+  port: 2333
+  # Railway private networking is IPv6. "::" listens on both IPv4 and IPv6.
+  address: "::"
+
+lavalink:
+  plugins:
+    # YouTube search and playback. Check the newest version at https://github.com/lavalink-devs/youtube-source/releases
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.0"
+      snapshot: false
+  server:
+    password: "youshallnotpass"
+    sources:
+      youtube: false # the built-in source is deprecated, the plugin above replaces it
+      bandcamp: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      http: true
+      local: false

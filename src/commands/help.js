@@ -8,32 +8,29 @@ const PAGES = {
     label: 'Home', emoji: '🏠', description: 'Overview',
     build: (client) =>
       embed(
-        'Your server\'s all-in-one bot: **music**, **moderation**, **word filter** and **logs**.\n\n' +
-          '**Pick a category** from the menu below to see its commands.\n\n' +
-          '🎵  **Music**  ·  play songs, and sit in voice 24/7\n' +
+        'Your server\'s all-in-one bot.\n\n**Pick a category** from the menu below.\n\n' +
+          '🎵  **Music**  ·  songs, and sitting in voice 24/7\n' +
           '🛡️  **Moderation**  ·  warn, ban, kick, timeout, purge, slow mode, DM\n' +
-          '🚫  **Word filter**  ·  auto-delete banned words\n' +
-          '📋  **Logs**  ·  deleted & edited messages\n' +
-          '⚙️  **Setup**  ·  choose mod roles & log channel',
+          '🚨  **Anti-nuke**  ·  stops mass kicks, bans and deletes\n' +
+          '⬆️  **Levels**  ·  XP for chatting and voice, role rewards\n' +
+          '🎫  **Tickets**  ·  private support channels\n' +
+          '🚫  **Word filter & logs**  ·  banned words, and what happened\n' +
+          '🌐  **Dashboard**  ·  edit everything in your browser\n' +
+          '⚙️  **Setup**  ·  mod roles, log channels',
         '⚡  Voltun',
       ).setThumbnail(client.user.displayAvatarURL({ size: 256 })),
   },
   general: {
     label: 'General', emoji: '✨', description: 'Avatar and help',
-    build: () =>
-      embed(
-        '`/avatar [user]`\nShow someone\'s profile picture, with download links.\n\n`/help`\nOpen this menu.',
-        '✨  General',
-      ),
+    build: () => embed('`/avatar [user]`  ·  profile picture\n`/help`  ·  this menu', '✨  General'),
   },
   music: {
-    label: 'Music', emoji: '🎵', description: 'Play songs in voice',
+    label: 'Music', emoji: '🎵', description: 'Songs and voice',
     build: () =>
       embed(
-        '`/play <song or link>`\nType a song name or paste a link. Playlists add up to 100 tracks.\n\n' +
+        '`/play <song or link>`  ·  playlists add up to 100 tracks\n' +
           '`/pause`  ·  `/resume`  ·  `/skip`  ·  `/stop`\n`/queue`  ·  `/volume <1-100>`\n\n' +
-          '`/stay on`  ·  `/stay off`\nSit in **your** voice channel 24/7. I come back on my own after a restart or if I get kicked from voice. `/stop` keeps me there while `/stay` is on.\n\n' +
-          'Tip: use the **buttons** under the "Now playing" card.',
+          '`/stay on`  ·  `/stay off`\nSit in **your** voice channel 24/7. I come back after a restart or if I get kicked from voice. `/stop` keeps me there while `/stay` is on.',
         '🎵  Music',
       ),
   },
@@ -42,31 +39,61 @@ const PAGES = {
     build: () =>
       embed(
         '**Members**\n`/warn <user> <reason>`  ·  `/warnings <user>`\n' +
-          '`/kick <user> [reason]`  ·  `/ban <user> [reason] [delete_days]`  ·  `/unban <user_id>`\n' +
-          '`/timeout <user> <10m | 2h | 1d> [reason]`  ·  `/untimeout <user>`\n' +
-          '`/dm <user> <message> [anonymous]`  ·  send a message to someone\'s DMs\n\n' +
-          '**Channel**\n`/purge <amount> [user]`  ·  delete recent messages (last 14 days)\n' +
-          '`/slowmode <seconds>`  ·  `0` turns it off\n\n' +
-          'Only **moderator roles** (and admins) can use these.',
+          '`/kick`  ·  `/ban`  ·  `/unban`  ·  `/timeout <user> <10m|2h|1d>`  ·  `/untimeout`\n' +
+          '`/dm <user> <message> [anonymous]`\n\n**Channel**\n`/purge <amount> [user]`  ·  last 14 days only\n`/slowmode <seconds>`  ·  `0` turns it off',
         '🛡️  Moderation',
+      ),
+  },
+  antinuke: {
+    label: 'Anti-nuke', emoji: '🚨', description: 'Stop mass kicks, bans, deletes',
+    build: () =>
+      embed(
+        'If one person does **3 mass actions in 60 seconds** (kicks, bans, channel or role deletes), I remove all their roles and post an alert in the moderation log.\n\n' +
+          '`/antinuke on`  ·  `/antinuke off`  ·  `/antinuke status`\n`/antinuke whitelist add|remove|list`\n\nThe owner and the bot are always exempt. Change the numbers on the dashboard.',
+        '🚨  Anti-nuke',
+      ),
+  },
+  levels: {
+    label: 'Levels', emoji: '⬆️', description: 'XP and rewards',
+    build: () =>
+      embed(
+        'Chatting and time in voice give XP. Level n needs 100 × n² XP.\n\n' +
+          '`/level [user]`  ·  your level and progress\n`/leaderboard`  ·  top 10\n\n' +
+          'Admins: `/levels on|off`, `/levelrole add|remove|list`. Also on the dashboard.',
+        '⬆️  Levels',
+      ),
+  },
+  tickets: {
+    label: 'Tickets', emoji: '🎫', description: 'Support channels',
+    build: () =>
+      embed(
+        'Admins: `/ticket setup [category]` posts the "Open a ticket" panel in the current channel.\n\n' +
+          'Members press the button and get a private channel with staff. `/ticket close` or the button closes it, and a transcript goes to the tickets log.',
+        '🎫  Tickets',
       ),
   },
   filter: {
     label: 'Word filter & logs', emoji: '🚫', description: 'Banned words and logging',
     build: () =>
       embed(
-        '`/filter add <word> [exact]`  ·  `/filter remove <word>`\n`/filter list`  ·  `/filter test <text>`\n' +
-          '`/filter modbypass <on/off>`  ·  let mods say filtered words\n\n' +
-          'Deleted & edited messages, bans, kicks, timeouts, warnings, purges and filter hits are posted in your **log channel**.',
+        '`/filter add <word> [exact]`  ·  `/filter remove <word>`\n`/filter list`  ·  `/filter test <text>`\n`/filter modbypass <on/off>`\n\n' +
+          '**Logs** can go to different channels: messages, members, voice, server, moderation, tickets. Set them with `/logs set`, or on the dashboard.',
         '🚫  Word filter & logs',
+      ),
+  },
+  dashboard: {
+    label: 'Dashboard', emoji: '🌐', description: 'Edit in your browser',
+    build: () =>
+      embed(
+        'Moderators can log in with Discord on the bot\'s website and change log channels, anti-nuke, levels, rewards, mod roles and tickets. Only Administrators and mod roles can see a server there.',
+        '🌐  Dashboard',
       ),
   },
   setup: {
     label: 'Setup', emoji: '⚙️', description: 'Admins only',
     build: () =>
       embed(
-        '`/modrole add <role>`  ·  `/modrole remove <role>`  ·  `/modrole list`\nChoose which roles can use moderator commands.\n\n' +
-          '`/logchannel set <channel>`  ·  `/logchannel off`\nChoose where logs are posted.',
+        '`/modrole add|remove|list`  ·  who can use mod commands\n`/logchannel set|off`  ·  fallback log channel\n`/logs set|off|list`  ·  one channel per kind of log',
         '⚙️  Setup',
       ),
   },

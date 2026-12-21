@@ -3,12 +3,17 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const {
-  Client, GatewayIntentBits, Partials, Collection, AuditLogEvent, Events, PermissionFlagsBits,
+  Client, GatewayIntentBits, Partials, Collection, Events, PermissionFlagsBits,
 } = require('discord.js');
 
 const store = require('./store');
 const music = require('./music');
-const { embed, fail, isMod, sendLog, setBrandIcon, RED, AMBER } = require('./utils');
+const logs = require('./logs');
+const antinuke = require('./antinuke');
+const levels = require('./levels');
+const tickets = require('./tickets');
+const dashboard = require('./dashboard');
+const { embed, fail, isMod, sendLog, setBrandIcon, AMBER } = require('./utils');
 const { findBadWord } = require('./filterlogic');
 
 if (!process.env.DISCORD_TOKEN) {
@@ -20,9 +25,10 @@ const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration, // bans (anti-nuke)
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildVoiceStates,
-    GatewayIntentBits.MessageContent, // needed for the word filter and logs
+    GatewayIntentBits.MessageContent, // word filter, levels and logs
   ],
   partials: [Partials.Message, Partials.Channel],
 });
@@ -44,7 +50,7 @@ async function registerCommands(guild) {
   }
 }
 
-// Lavalink starts up on its own, so wait for it before rejoining "/stay" channels
+// Lavalink starts on its own, so wait for it before rejoining "/stay" channels
 async function rejoinWhenMusicIsReady(c) {
   for (let n = 0; n < 60 && !music.isReady(); n++) await new Promise((r) => setTimeout(r, 2000));
   if (music.isReady()) await music.restoreStay(c);
@@ -58,15 +64,22 @@ client.once(Events.ClientReady, async (c) => {
   c.user.setPresence({ activities: [{ name: '/help | Voltun' }] });
   for (const guild of c.guilds.cache.values()) await registerCommands(guild);
   music.init(c);
+  levels.startVoiceTicker(c);
+  dashboard.start(c);
   rejoinWhenMusicIsReady(c).catch((e) => console.error('Stay rejoin failed:', e.message));
 });
 client.on(Events.GuildCreate, registerCommands);
+
+// Event logs (messages, members, voice, server)
+logs.register(client);
 
 // ---------- interactions ----------
 client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isStringSelectMenu() && i.customId === 'help:menu') return client.commands.get('help').handleMenu(i);
-    if (i.isButton() && i.customId.startsWith('music:') && i.guild) return music.handleButton(i);
+    if (i.isButton() && i.guild && i.customId.startsWith('music:')) return music.handleButton(i);
+    if (i.isButton() && i.guild && i.customId === 'ticket:open') return tickets.open(i);
+    if (i.isButton() && i.guild && i.customId === 'ticket:close') return tickets.close(i);
     if (!i.isChatInputCommand()) return;
 
     const cmd = client.commands.get(i.commandName);
@@ -86,10 +99,16 @@ client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   music.onVoiceStateUpdate(oldS, newS).catch((e) => console.error('Voice state error:', e.message));
 });
 
-// ---------- word filter ----------
-const filterDeleted = new Set();
-const warnedPerms = new Map();
+// ---------- anti-nuke ----------
+client.on(Events.GuildMemberRemove, (m) => antinuke.onMemberRemove(m).catch(() => {}));
+client.on(Events.GuildBanAdd, (ban) => antinuke.onBan(ban).catch(() => {}));
+client.on(Events.ChannelDelete, (ch) => {
+  if (ch.guild) tickets.forget(ch.guild, ch.id);
+  antinuke.onChannelDelete(ch).catch(() => {});
+});
+client.on(Events.GuildRoleDelete, (role) => antinuke.onRoleDelete(role).catch(() => {}));
 
+// ---------- messages: word filter + levels ----------
 async function runFilter(m) {
   if (!m.guild || !m.author || m.author.bot || !m.content) return;
   const cfg = store.guild(m.guild.id);
@@ -106,15 +125,10 @@ async function runFilter(m) {
   const me = m.guild.members.me;
   if (!m.channel.permissionsFor(me)?.has(PermissionFlagsBits.ManageMessages)) {
     console.error(`Filter: missing Manage Messages in #${m.channel.name} (${m.guild.name})`);
-    if (Date.now() - (warnedPerms.get(m.guild.id) || 0) > 10 * 60_000) {
-      warnedPerms.set(m.guild.id, Date.now());
-      sendLog(m.guild, embed(`I can't delete messages in ${m.channel}. Give me the **Manage Messages** permission there.`, '⚠️  Word filter problem', AMBER));
-    }
     return;
   }
 
-  filterDeleted.add(m.id);
-  setTimeout(() => filterDeleted.delete(m.id), 30_000);
+  logs.markDeleted(m.id);
   try {
     await m.delete();
   } catch (e) {
@@ -124,7 +138,7 @@ async function runFilter(m) {
 
   m.channel
     .send({
-      embeds: [embed(`${m.author}, that word isn't allowed here.`, '🚫  Watch your language', RED)],
+      embeds: [embed(`${m.author}, that word isn't allowed here.`, '🚫  Watch your language', 0xed4245)],
       allowedMentions: { users: [m.author.id] },
     })
     .then((w) => setTimeout(() => w.delete().catch(() => {}), 4000))
@@ -132,61 +146,23 @@ async function runFilter(m) {
 
   sendLog(
     m.guild,
-    embed(null, '🚫  Message removed by word filter', RED).addFields(
+    embed(null, '🚫  Message removed by word filter', 0xed4245).addFields(
       { name: 'Author', value: `${m.author} (${m.author.id})`, inline: true },
       { name: 'Channel', value: `${m.channel}`, inline: true },
       { name: 'Matched word', value: `||${hit}||`, inline: true },
       { name: 'Message', value: `||${m.content.slice(0, 1000)}||` },
     ),
+    'moderation',
   );
 }
 
-client.on(Events.MessageCreate, (m) => runFilter(m).catch((e) => console.error('Filter error:', e)));
-
-// ---------- logs: deleted + edited messages ----------
-client.on(Events.MessageDelete, async (m) => {
-  if (!m.guild || filterDeleted.has(m.id)) return;
-  if (m.author?.bot) return;
-
-  const e = embed(null, '🗑️  Message deleted', RED).addFields(
-    { name: 'Channel', value: `${m.channel}`, inline: true },
-    { name: 'Author', value: m.author ? `${m.author} (${m.author.id})` : 'Unknown (not cached)', inline: true },
-    {
-      name: 'Content',
-      value: m.content ? m.content.slice(0, 1000) : m.partial ? '_Unknown (sent before the bot started)_' : '_No text_',
-    },
-  );
-  if (m.attachments?.size)
-    e.addFields({ name: 'Attachments', value: m.attachments.map((a) => a.url).join('\n').slice(0, 1000) });
-
-  // best effort: who deleted it (needs View Audit Log permission)
-  try {
-    const logs = await m.guild.fetchAuditLogs({ type: AuditLogEvent.MessageDelete, limit: 5 });
-    const entry = logs.entries.find(
-      (x) =>
-        Date.now() - x.createdTimestamp < 5000 &&
-        x.extra?.channel?.id === m.channelId &&
-        (!m.author || x.target?.id === m.author.id),
-    );
-    if (entry?.executor) e.addFields({ name: 'Deleted by', value: `${entry.executor}`, inline: true });
-  } catch {}
-
-  sendLog(m.guild, e);
+client.on(Events.MessageCreate, (m) => {
+  runFilter(m).catch((e) => console.error('Filter error:', e));
+  levels.onMessage(m).catch((e) => console.error('Levels error:', e.message));
 });
-
 client.on(Events.MessageUpdate, (oldM, newM) => {
-  if (!newM.guild || newM.author?.bot) return;
-  if (oldM.content === newM.content) return;
+  if (newM.partial) return;
   runFilter(newM).catch(() => {}); // catch people editing a bad word in
-  sendLog(
-    newM.guild,
-    embed(`[Jump to message](${newM.url})`, '✏️  Message edited', 0xfee75c).addFields(
-      { name: 'Author', value: `${newM.author} (${newM.author?.id})`, inline: true },
-      { name: 'Channel', value: `${newM.channel}`, inline: true },
-      { name: 'Before', value: oldM.content ? oldM.content.slice(0, 1000) : '_Unknown_' },
-      { name: 'After', value: newM.content ? newM.content.slice(0, 1000) : '_No text_' },
-    ),
-  );
 });
 
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e));

@@ -1,7 +1,7 @@
 {
   "name": "voltun",
-  "version": "2.0.0",
-  "description": "Voltun - Discord bot with avatar, Lavalink music, moderation, word filter and logs",
+  "version": "3.0.0",
+  "description": "Voltun - Discord bot: music (Lavalink), moderation, anti-nuke, levels, tickets, logs and a web dashboard",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js"
@@ -13,6 +13,8 @@
   "dependencies": {
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1",
     "shoukaku": "^4.3.0"
   }
 }

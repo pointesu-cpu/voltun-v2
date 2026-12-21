@@ -7,6 +7,16 @@ const GREEN = 0x57f287;
 const AMBER = 0xfee75c;
 const BLUE = 0x5865f2;
 
+// Each log kind can post to its own channel. Anything not set falls back to the /logchannel channel.
+const LOG_CATEGORIES = {
+  moderation: 'Moderation (bans, kicks, warnings, anti-nuke)',
+  messages: 'Messages (deleted and edited)',
+  members: 'Members (joins, leaves, role changes)',
+  voice: 'Voice (join, leave, move)',
+  server: 'Server (channels and roles created or deleted)',
+  tickets: 'Tickets (transcripts)',
+};
+
 let brandIcon = null;
 function setBrandIcon(url) {
   brandIcon = url;
@@ -35,13 +45,14 @@ function isMod(member) {
   return member.roles.cache.some((r) => cfg.modRoles.includes(r.id));
 }
 
-async function sendLog(guild, e) {
+async function sendLog(guild, e, category = 'moderation', files = []) {
   const cfg = store.guild(guild.id);
-  if (!cfg.logChannel) return;
-  const ch = guild.channels.cache.get(cfg.logChannel);
+  const channelId = cfg.logs?.[category] || cfg.logChannel;
+  if (!channelId) return;
+  const ch = guild.channels.cache.get(channelId);
   if (!ch || !ch.isTextBased()) return;
   try {
-    await ch.send({ embeds: [e] });
+    await ch.send({ embeds: [e], files });
   } catch (err) {
     console.error('Log send failed:', err.message);
   }
@@ -65,6 +76,6 @@ function fmtTime(sec) {
 }
 
 module.exports = {
-  embed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon,
+  embed, ok, fail, info, isMod, sendLog, parseDuration, fmtTime, setBrandIcon, LOG_CATEGORIES,
   BRAND, RED, GREEN, AMBER, BLUE,
 };

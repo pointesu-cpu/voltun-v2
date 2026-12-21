@@ -1,94 +1,100 @@
 # Voltun
 
-Discord bot for the Voltun community: avatar, music (Lavalink), moderation (warn / ban / kick /
-timeout / purge / slow mode / DM), word filter, and logs. Everything is a slash command, with a `/help` menu.
+Discord bot for the Voltun community: **music** (Lavalink), **moderation** (warn / ban / kick / timeout / purge / slow mode / DM),
+**anti-nuke**, **levels** with role rewards, **tickets**, **logs** (one channel per kind), word filter, and a **web dashboard** for moderators.
 
 ## 1. Create the bot (Discord Developer Portal)
 
 1. https://discord.com/developers/applications -> **New Application** -> name it `Voltun`.
-2. **Bot** tab -> **Reset Token** -> copy it (this is `DISCORD_TOKEN`).
-3. Same tab, under **Privileged Gateway Intents**, turn ON:
-   - **Server Members Intent**
-   - **Message Content Intent** (needed for the word filter and deleted-message logs)
+2. **Bot** tab -> **Reset Token** -> copy it (`DISCORD_TOKEN`).
+3. Same tab, under **Privileged Gateway Intents**, turn ON **Server Members Intent** and **Message Content Intent**.
 4. **OAuth2 -> URL Generator**: scopes `bot` and `applications.commands`.
-   Permissions: View Channels, Send Messages, Embed Links, Manage Messages, Manage Channels,
+   Permissions: View Channels, Send Messages, Embed Links, Attach Files, Manage Messages, Manage Channels, Manage Roles,
    Kick Members, Ban Members, Moderate Members, View Audit Log, Connect, Speak.
-   Open the generated link and add the bot to your server.
-5. In your server, drag the **Voltun role above** every role it should be able to moderate
-   (Server Settings -> Roles), otherwise ban/kick/timeout will be refused.
+   Open the link and add the bot to your server.
+5. In your server, drag the **Voltun role above** every role it should manage (Server Settings -> Roles).
+   Anti-nuke and level rewards need Voltun above the roles they change.
+6. **OAuth2 -> General**: copy **Client ID** and **Client Secret** (for the dashboard). Under **Redirects**, add
+   `https://YOUR-BOT-URL/callback` (the value you use for `DASHBOARD_URL`, plus `/callback`).
 
 ## 2. Music server (Lavalink)
 
-Music no longer uses yt-dlp. Audio and search run on a **Lavalink v4** server, which is a separate
-Java app you run next to the bot.
+Music runs on a separate **Lavalink v4** server. The `lavalink/` folder in this project has its config.
 
-- Run Lavalink v4 (image `ghcr.io/lavalink-devs/lavalink:4`) as its own Railway service, or on any host.
-  Give it a `password` and port `2333` in its `application.yml`.
-- **YouTube search needs a plugin.** Lavalink v4 does not search YouTube on its own. Add the
-  `youtube-source` (or `LavaSrc`) plugin to Lavalink, as described in its docs, then check it loads.
-- Keep the Lavalink service private if you can. The bot connects to it over the Railway private network.
-- Then set the bot variables `LAVALINK_HOST`, `LAVALINK_PORT`, `LAVALINK_PASSWORD` (and `LAVALINK_SECURE=true` only for HTTPS).
+1. In Railway, add a **new service** from the same repo. Set **Root Directory** to `lavalink`. Railway builds `lavalink/Dockerfile`.
+2. Add the variable `LAVALINK_SERVER_PASSWORD` to that service (pick a long password). It overrides the one in `application.yml`.
+3. Turn off the public domain for this service (it only needs private networking). Note its private host name, e.g. `lavalink.railway.internal`.
+4. Check the youtube plugin version: `lavalink/application.yml` says `1.18.0`. Compare it with the newest tag at
+   https://github.com/lavalink-devs/youtube-source/releases and update it if needed.
+   The plugin needs Lavalink v4. Lavalink downloads it on start.
+5. In the **bot** service, set `LAVALINK_HOST` (the private host name), `LAVALINK_PORT=2333`, and `LAVALINK_PASSWORD` (the same password).
 
-If these variables are missing, the bot still starts, but music commands say music is not set up.
+If `/play` says the music server is offline, check the Lavalink service logs first. It should say the youtube plugin loaded.
 
-## 3. Deploy on Railway
+## 3. Deploy the bot on Railway
 
 1. Put this folder in a GitHub repo (`.gitignore` keeps `.env` and `data` out).
-2. Railway -> **New Project -> Deploy from GitHub repo** -> pick it.
-3. **Variables** tab: add `DISCORD_TOKEN`, plus the `LAVALINK_*` variables from section 2.
-4. **Keep your settings across restarts:** add a **Volume** mounted at `/data`, then add the
-   variable `DATA_DIR` = `/data`. Without it, mod roles, log channel, word list, warnings and `/stay` reset on redeploy.
-5. Deploy. The logs should say `Voltun is online as ...` and then `Lavalink node "main" is connected.`
+2. Railway -> **New service from the repo** (this is the bot service).
+3. **Variables**: `DISCORD_TOKEN`, `DATA_DIR=/data`, the `LAVALINK_*` variables, and the dashboard variables below.
+4. Add a **Volume** to the bot service mounted at `/data`. Without it, settings reset on every redeploy.
+5. Under **Settings -> Networking**, generate a public domain. Put that URL in `DASHBOARD_URL` (with `https://`, no trailing slash).
+6. Deploy. The logs should show `Voltun is online as ...`, `Lavalink node "main" is connected.` and `Dashboard running on port ...`.
 
-Run locally instead: copy `.env.example` to `.env`, fill it in, then run `npm install` and `npm start`.
-After this update, run `npm install` once so the new dependency (`shoukaku`) is installed and the old ones are removed.
+Run it locally instead: copy `.env.example` to `.env`, fill it in, then `npm install` and `npm start`.
 
-## 4. First-time setup (in Discord)
+## 4. Dashboard
+
+Open `DASHBOARD_URL` in a browser and log in with Discord. You see only the servers where you are an Administrator or have a mod role.
+In a server you can change:
+
+- **Log channels**: pick one channel for each kind of log (moderation, messages, members, voice, server, tickets).
+- **Anti-nuke**: on/off, the limit, the time window, and the whitelist.
+- **Levels**: on/off, the announcement channel, XP amounts, the cooldown, and role rewards per level.
+- **Mod roles** and **tickets** (panel channel and ticket category, and post the panel).
+
+## 5. First-time setup (in Discord)
 
 | Command | What it does |
 | --- | --- |
-| `/modrole add @role` | That role can now use the moderator commands. |
-| `/modrole remove @role` | Takes it away. `/modrole list` shows all. |
-| `/logchannel set #channel` | Logs go to that channel. `/logchannel off` stops them. |
-| `/filter add word` | Messages containing it are deleted instantly. |
-| `/stay on` | (Join a voice channel first.) The bot sits in that channel 24/7. |
-
-`/modrole` and `/logchannel` are Administrator-only. Administrators can always use the
-moderator commands.
+| `/modrole add @role` | That role can use the moderator commands and the dashboard. |
+| `/logs set <kind> #channel` | Send one kind of log to a channel. `/logs list` shows all. |
+| `/antinuke status` | Shows the anti-nuke settings. |
+| `/levels on` then `/levelrole add 5 @role` | Turn levels on and give a role at level 5. |
+| `/ticket setup` | Posts the "Open a ticket" panel in the current channel. |
+| `/stay on` | (Join a voice channel first.) The bot sits there 24/7. |
 
 ## Commands
 
-- **General:** `/avatar [user]`, `/help` (menu)
-- **Music:** `/play <name or link>`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`, `/volume`, `/stay on|off`
-  (plus buttons under the "Now playing" card)
-- **Moderation (mod roles):** `/warn`, `/warnings`, `/ban`, `/unban`, `/kick`, `/timeout <user> <10m|2h|1d>`,
-  `/untimeout`, `/dm <user> <message> [anonymous]`, `/purge <amount> [user]`, `/slowmode <seconds>`
+- **General:** `/avatar`, `/help`
+- **Music:** `/play`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`, `/volume`, `/stay on|off`
+- **Moderation (mod roles):** `/warn`, `/warnings`, `/ban`, `/unban`, `/kick`, `/timeout`, `/untimeout`, `/dm`, `/purge`, `/slowmode`
+- **Anti-nuke (admins):** `/antinuke on|off|status`, `/antinuke whitelist add|remove|list`
+- **Levels:** `/level`, `/leaderboard` (everyone); `/levels`, `/levelrole` (admins)
+- **Tickets:** `/ticket setup` (admins), `/ticket close`
 - **Filter (mod roles):** `/filter add|remove|list|test|modbypass`
+- **Logs and setup (admins):** `/logs`, `/logchannel`, `/modrole`
 
-Warn, ban, kick and timeout also DM the person the reason (if their DMs are open).
+### Anti-nuke
 
-### 24/7 voice (`/stay`)
+If one person does **3 mass actions in 60 seconds** (kicks, bans, channel deletes, role deletes), Voltun removes all their roles
+and posts an alert in the moderation log. The owner, the bot, and whitelisted users are never punished.
+Kicks and bans done with Voltun's own `/kick` and `/ban` count too, so whitelist moderators who do lots of them.
 
-- Join the voice channel you want, then run `/stay on`. The bot joins and stays.
-- It rejoins on its own after a restart, and if someone kicks it or moves it out of voice.
-- `/stop` clears the music but keeps the bot in voice while `/stay` is on. `/stay off` makes it leave.
-- Without `/stay`, the bot leaves after 2 minutes with an empty queue.
+### Levels
 
-### Word filter
-
-- It applies to **everyone by default, including admins** (so you can test it with your own
-  account). Use `/filter modbypass enabled:True` if you want moderators to be allowed to say those words.
-- Use `/filter test text:...` to check what would be caught.
-- It ignores capitals, accents, repeated letters (`fuuuck`) and swaps like `a$$`.
-  Edited messages are checked too.
-- By default a word is caught anywhere, even inside other words. For short words that appear
-  in normal words (like `ass` in `class`), use `/filter add ass exact:True`.
-- Voltun needs **Manage Messages** in the channel. If it doesn't have it, it warns you in the log channel.
+Chatting gives 15–25 XP per message (once a minute). Time in voice gives 10 XP per minute, but only when at least two people
+are in the channel and nobody is deafened. Level n needs 100 × n² XP.
 
 ### Logs
 
-Deleted messages (text, author, attachments, who deleted it), edited messages, bans / unbans /
-kicks / timeouts / warnings, purges, slow mode changes, DMs sent with `/dm`, word-filter removals and
-word list changes. Messages sent before the bot started show as "unknown content".
+Each kind of log has its own channel. Anything you don't set falls back to the `/logchannel` channel.
 
-The embed color is white. To change it, set `BRAND_COLOR` (hex, e.g. `7C5CFF`).
+### Word filter
+
+Applies to everyone by default, including admins. Use `/filter modbypass enabled:True` to let moderators say filtered words.
+
+## Troubleshooting
+
+- **Dashboard login fails:** check that `DASHBOARD_URL/callback` is in the OAuth2 redirects exactly.
+- **Anti-nuke can't remove roles:** move Voltun's role above the person's roles.
+- **Ticket panel posting fails:** set the panel channel on the dashboard first, and check that Voltun can send messages there.
